@@ -1,0 +1,39 @@
+# Visual Studio
+.vs/
+*.vcxproj.user
+*.suo
+*.user
+*.ipch
+*.ncb
+*.opensdf
+*.sdf
+*.cachefile
+
+# Build folders
+Debug/
+Release/
+x64/
+x86/
+
+# CMake
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+*.cmake
+
+# Logs
+*.log
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Others
+*.pdb
+*.obj
+*.exe
+*.dll
+*.lib
+*.idb
+*.ipdb
