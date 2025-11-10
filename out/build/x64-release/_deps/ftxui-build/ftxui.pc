@@ -1,0 +1,9 @@
+prefix="C:/Users/User/Desktop/Workshop1/Clinic Management System/out/install/x64-release"
+libdir="C:/Users/User/Desktop/Workshop1/Clinic Management System/out/install/x64-release/lib"
+includedir="C:/Users/User/Desktop/Workshop1/Clinic Management System/out/install/x64-release/include"
+
+Name: ftxui
+Description: 
+Version: 6.1.9
+Cflags: -I${includedir}
+Libs: -L${libdir} -lftxui-component -lftxui-dom -lftxui-screen

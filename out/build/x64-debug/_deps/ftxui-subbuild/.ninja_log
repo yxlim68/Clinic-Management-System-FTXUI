@@ -1,0 +1,21 @@
+# ninja log v6
+5	102	7844785859973663	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-mkdir	d4ca278c571584d6
+5	102	7844785859973663	C:/Users/User/Desktop/Workshop1/Clinic Management System/out/build/x64-debug/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-mkdir	d4ca278c571584d6
+103	96129	7844786820270228	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-download	4bacff773477d5cd
+103	96129	7844786820270228	C:/Users/User/Desktop/Workshop1/Clinic Management System/out/build/x64-debug/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-download	4bacff773477d5cd
+96130	96315	7844786820341282	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-update	4cdd9cbaa108b7ac
+96130	96315	7844786820341282	C:/Users/User/Desktop/Workshop1/Clinic Management System/out/build/x64-debug/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-update	4cdd9cbaa108b7ac
+96315	96384	7844786822817580	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-patch	53408ea94362f8e0
+96315	96384	7844786822817580	C:/Users/User/Desktop/Workshop1/Clinic Management System/out/build/x64-debug/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-patch	53408ea94362f8e0
+96385	96455	7844786823527178	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-configure	a7ce26a614705aa9
+96385	96455	7844786823527178	C:/Users/User/Desktop/Workshop1/Clinic Management System/out/build/x64-debug/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-configure	a7ce26a614705aa9
+96455	96527	7844786824243985	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-build	94de10d3bb650c8f
+96455	96527	7844786824243985	C:/Users/User/Desktop/Workshop1/Clinic Management System/out/build/x64-debug/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-build	94de10d3bb650c8f
+96528	96611	7844786825089714	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-install	3e34829a9d31423d
+96528	96611	7844786825089714	C:/Users/User/Desktop/Workshop1/Clinic Management System/out/build/x64-debug/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-install	3e34829a9d31423d
+96612	96683	7844786825800295	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-test	49e4813e485a65a8
+96612	96683	7844786825800295	C:/Users/User/Desktop/Workshop1/Clinic Management System/out/build/x64-debug/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-test	49e4813e485a65a8
+96683	96812	7844786827099571	CMakeFiles/ftxui-populate-complete	b9ac04ae81fba2a6
+96683	96812	7844786827099571	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-done	b9ac04ae81fba2a6
+96683	96812	7844786827099571	C:/Users/User/Desktop/Workshop1/Clinic Management System/out/build/x64-debug/_deps/ftxui-subbuild/CMakeFiles/ftxui-populate-complete	b9ac04ae81fba2a6
+96683	96812	7844786827099571	C:/Users/User/Desktop/Workshop1/Clinic Management System/out/build/x64-debug/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-done	b9ac04ae81fba2a6

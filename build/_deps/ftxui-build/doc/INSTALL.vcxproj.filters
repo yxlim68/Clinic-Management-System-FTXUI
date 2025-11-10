@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <CustomBuild Include="C:\Users\User\Desktop\Workshop1\Clinic Management System\build\CMakeFiles\45360ab289e796ca9897b3287ec79b51\INSTALL_force.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="CMake Rules">
+      <UniqueIdentifier>{DDBD94CF-B5A5-3C5B-A924-B069C4A006C9}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

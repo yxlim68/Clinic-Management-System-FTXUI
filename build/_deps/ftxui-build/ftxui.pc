@@ -1,0 +1,9 @@
+prefix="C:/Program Files (x86)/ClinicManagementSystem"
+libdir="C:/Program Files (x86)/ClinicManagementSystem/lib"
+includedir="C:/Program Files (x86)/ClinicManagementSystem/include"
+
+Name: ftxui
+Description: 
+Version: 6.1.9
+Cflags: -I${includedir}
+Libs: -L${libdir} -lftxui-component -lftxui-dom -lftxui-screen
