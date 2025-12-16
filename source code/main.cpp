@@ -136,7 +136,10 @@ int main() {
                         else if (c == 1) addStaff(con);
                         else if (c == 2) updateStaff(con);
                         else if (c == 3) deleteStaff(con);
-                        else break;
+                        else {
+                            system("cls");
+                            break;
+                        }
                     }
                 }
 
@@ -154,7 +157,10 @@ int main() {
                         else if (c == 1) addDoctor(con);
                         else if (c == 2) updateDoctor(con);
                         else if (c == 3) deleteDoctor(con);
-                        else break;
+                        else {
+                            system("cls");
+                            break;
+                        }
                     }
                 }
 
@@ -174,7 +180,10 @@ int main() {
                         else if (c == 1) updateMedicine(con, currentUser.userID);
                         else if (c == 2) deleteMedicine(con);
                         else if (c == 3) viewMedicinesStock(con);
-                        else break;
+                        else {
+                            system("cls");
+                            break;
+                        }
                     }
                 }
 
@@ -194,7 +203,10 @@ int main() {
                         else if (c == 1) viewAppointmentReport(con);
                         else if (c == 2) viewRevenueSummary(con);
                         else if (c == 3) viewMedicineReport(con);
-                        else break;
+                        else {
+                            system("cls");
+                            break;
+                        }
                     }
                 }
 
@@ -208,7 +220,7 @@ int main() {
                 else if (main_choice == 2) viewAllAppointments(con);
                 else if (main_choice == 3) viewMedicinesStock(con);
                 else if (main_choice == 4) updateDoctorPassword(con, currentUser.userID);
-                else if (main_choice == 5) break; // logout
+                else if (main_choice == 5) { break; system("cls"); } // logout
             }
 
             // ========== STAFF ==========
@@ -219,11 +231,12 @@ int main() {
                 else if (main_choice == 3) viewApprovedPrescriptions(con);
                 else if (main_choice == 4) addMedicineStock(con, currentUser.userID);
                 else if (main_choice == 5) updateStaffPassword(con, currentUser.userID);
-                else if (main_choice == 6) break; // logout
+                else if (main_choice == 6) { break; system("cls");} // logout
             }
         }
     }
 
+    system("cls");
     delete con;
     return 0;
 }

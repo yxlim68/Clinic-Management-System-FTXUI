@@ -6,56 +6,91 @@
 #include "format_utils.h"
 #include <string>
 #include <regex>
+#include <algorithm>
 
 using namespace std;
 
-inline string getValidatedString(const string& prompt, int minLen = 1) {
-    string input;
-    do {
-        printCenteredInputLine(prompt);
-        getline(cin, input);
-        if (input.length() < minLen)
-            cout << endl;
-            printCenteredLine("Input too short. Please try again.");
-    } while (input.length() < minLen);
-    return input;
-}
+inline bool validatePatientInput(
+    const string& name,
+    const string& ic,
+    const string& age_str,
+    const string& gender,
+    const string& phone,
+    const string& type,
+    string& error_msg
+) {
+    regex phoneRegex("^[0-9]{10,11}$");
 
-inline bool validateIC(const string& ic) {
-    // Malaysian IC: 12 digits
-    regex icPattern("^[0-9]{12}$");
-
-    // Passport: 8–12 alphanumeric characters (letters + numbers)
-    regex passportPattern("^[A-Za-z0-9]{8,12}$");
-
-    if (regex_match(ic, icPattern)) {
-        return true; // valid Malaysian IC
-    }
-    else if (regex_match(ic, passportPattern)) {
-        return true; // valid Passport
-    }
+    if (name.length() < 3)
+        error_msg = "Name must be at least 3 characters.";
+    else if (ic.empty())
+        error_msg = "IC number cannot be empty.";
+    else if (age_str.empty() || !all_of(age_str.begin(), age_str.end(), ::isdigit))
+        error_msg = "Age must be a number.";
     else {
-        printCenteredLine("Invalid IC / Passport format.Must be 12 digits(IC) or 8–12 alphanumeric(Passport).");
-        return false;
+        int age = stoi(age_str);
+        if (age < 1 || age > 120)
+            error_msg = "Age must be between 1 and 120.";
     }
+
+    if (!error_msg.empty()) return false;
+
+    if (gender != "Male" && gender != "Female")
+        error_msg = "Gender must be Male or Female.";
+    else if (!regex_match(phone, phoneRegex))
+        error_msg = "Phone number must be 10–11 digits.";
+    else if (type != "Local" && type != "Non-Local")
+        error_msg = "Patient type must be Local or Non-Local.";
+
+    return error_msg.empty();
 }
 
-inline string getValidatedIC() {
-    string ic;
-    bool valid = false;
+inline bool validateStaffInput(
+    const string& name,
+    const string& ic,
+    const string& phone,
+    const string& email,
+    string& error_msg
+) {
+    regex phoneRegex("^[0-9]{10,11}$");
+    regex emailRegex(R"(^[\w\.-]+@[\w\.-]+\.\w+$)");
 
-    do {
-        printCenteredInputLine("Enter IC Number / Passport Number: ");
-        cin >> ic;
-        valid = validateIC(ic);
-        if (!valid) {
-            printCenteredLine("Please re-enter a valid IC/Passport number.");
-        }
-    } while (!valid);
+    if (name.length() < 3)
+        error_msg = "Name must be at least 3 characters.";
+    else if (ic.empty())
+        error_msg = "IC number cannot be empty.";
+    else if (!regex_match(phone, phoneRegex))
+        error_msg = "Phone number must be 10–11 digits.";
+    else if (!regex_match(email, emailRegex))
+        error_msg = "Invalid email format.";
 
-    return ic;
+    return error_msg.empty();
 }
 
+inline bool validateDoctorInput(
+    const string& name,
+    const string& ic,
+    const string& specialty,
+    const string& phone,
+    const string& email,
+    string& error_msg
+) {
+    regex phoneRegex("^[0-9]{10,11}$");
+    regex emailRegex(R"(^[\w\.-]+@[\w\.-]+\.\w+$)");
+
+    if (name.length() < 3)
+        error_msg = "Name must be at least 3 characters.";
+    else if (ic.empty())
+        error_msg = "IC number cannot be empty.";
+    else if (specialty.empty())
+        error_msg = "Specialty cannot be empty.";
+    else if (!regex_match(phone, phoneRegex))
+        error_msg = "Phone number must be 10–11 digits.";
+    else if (!regex_match(email, emailRegex))
+        error_msg = "Invalid email format.";
+
+    return error_msg.empty();
+}
 
 inline int getValidatedInt(const string& prompt, int minVal = 1) {
     int num;
@@ -71,43 +106,6 @@ inline int getValidatedInt(const string& prompt, int minVal = 1) {
             cin.ignore(10000, '\n');
         }
     }
-}
-
-inline string getValidatedGender() {
-    string gender;
-    do {
-        printCenteredInputLine("Enter Gender (Male/Female): ");
-        getline(cin, gender);
-        if (gender == "Male" || gender == "Female" || gender == "male" || gender == "female")
-            break;
-        printCenteredLine("Invalid gender. Please enter M or F.");
-    } while (true);
-    return gender;
-}
-
-inline string getValidatedPhone() {
-    string phone;
-    regex phoneRegex("^[0-9]{10,15}$");
-    do {
-        printCenteredInputLine("Enter Phone: ");
-        getline(cin, phone);
-        if (regex_match(phone, phoneRegex))
-            break;
-        printCenteredLine("Invalid phone number format.");
-    } while (true);
-    return phone;
-}
-
-inline string getValidatedPatientType() {
-    string type;
-    do {
-        printCenteredInputLine("Enter Patient Type (Local/Non-Local): ");
-        getline(cin, type);
-        if (type == "Local" || type == "Non-Local" || type == "local" || type == "non-local")
-            break;
-        printCenteredLine("Invalid Patient Type. Please enter Local or Non-Local.");
-    } while (true);
-    return type;
 }
 
 inline string hashPassword(const string& password) {

@@ -15,6 +15,7 @@ using namespace std;
 
 // Staff views approved prescriptions to dispense
 void viewMedicinesStock(sql::Connection* con) {
+    system("cls");
     auto screen = ftxui::ScreenInteractive::TerminalOutput();
     vector<vector<string>> rows;
 
@@ -87,6 +88,7 @@ void viewMedicinesStock(sql::Connection* con) {
 
 // Add new medicine (Admin only)
 void addMedicine(sql::Connection* con) {
+    system("cls");
     auto screen = ScreenInteractive::Fullscreen();
 
     std::string name;
@@ -169,6 +171,7 @@ void addMedicine(sql::Connection* con) {
 
 // View medicines stock
 void viewApprovedPrescriptions(sql::Connection* con) {
+    system("cls");
     auto screen = ScreenInteractive::Fullscreen();
 
     std::vector<std::vector<std::string>> data;
@@ -254,6 +257,7 @@ void viewApprovedPrescriptions(sql::Connection* con) {
 
 // Update medicine (Admin only)
 void updateMedicine(sql::Connection* con, int userID) {
+    system("cls");
     viewMedicinesStock(con); // Display current medicines
     auto screen = ftxui::ScreenInteractive::TerminalOutput();
 
@@ -417,6 +421,7 @@ void updateMedicine(sql::Connection* con, int userID) {
 
 // Soft delete medicine (Admin only)
 void deleteMedicine(sql::Connection* con) {
+    system("cls");
     viewMedicinesStock(con);
 
     string id_str;
@@ -493,9 +498,9 @@ void deleteMedicine(sql::Connection* con) {
     }
 }
 
-
 // Dispense medicine (Staff only, after prescription approved) useless
 void dispenseMedicine(sql::Connection* con) {
+    system("cls");
     viewMedicinesStock(con);
     int medID = getValidatedInt("Enter Medicine ID to dispense: ");
     int qty = getValidatedInt("Enter quantity to dispense: ");
@@ -525,6 +530,7 @@ void dispenseMedicine(sql::Connection* con) {
 
 // Staff adds stock only (cannot change price)
 void addMedicineStock(sql::Connection* con, int userID) {
+    system("cls");
 	viewMedicinesStock(con);
     auto screen = ScreenInteractive::Fullscreen();
 
@@ -612,6 +618,7 @@ void addMedicineStock(sql::Connection* con, int userID) {
 }
 
 void viewMedicineLogs(sql::Connection* con) {
+    system("cls");
     auto screen = ScreenInteractive::Fullscreen();
 
     vector<vector<string>> data;

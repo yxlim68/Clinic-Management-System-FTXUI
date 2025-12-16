@@ -13,11 +13,14 @@
 
 using namespace ftxui;
 using namespace std;
+using namespace chrono;
+using namespace this_thread;
 
 // Use same menu helper from main.cpp
 extern int showFTXUIMenu(const std::string& title, const std::vector<std::string>& options);
 
 void searchPatient(sql::Connection* con) {
+    system("cls");
     auto screen = ScreenInteractive::TerminalOutput();
     string search_term;
     auto input = Input(&search_term, "Enter Name or IC");
@@ -102,32 +105,42 @@ void searchPatient(sql::Connection* con) {
 
 // 🏥 Add new patient (staff)
 void addPatient(sql::Connection* con, int staffID) {
-
+    system("cls");
     string name, ic, age_str, gender, phone, type;
+    string error_msg;
     bool confirmed = false;
+
     auto screen = ScreenInteractive::TerminalOutput();
 
     // Inputs
-    auto name_input = Input(&name, "Enter Full Name");
-    auto ic_input = Input(&ic, "Enter IC Number");
-    auto age_input = Input(&age_str, "Enter Age");
-    auto gender_input = Input(&gender, "Enter Gender (Male/Female)");
-    auto phone_input = Input(&phone, "Enter Phone Number");
-    auto type_input = Input(&type, "Enter Patient Type (Local/Non-Local)");
+    auto name_input = Input(&name, "Full Name");
+    auto ic_input = Input(&ic, "IC Number");
+    auto age_input = Input(&age_str, "Age");
+    auto gender_input = Input(&gender, "Gender (Male/Female)");
+    auto phone_input = Input(&phone, "Phone Number");
+    auto type_input = Input(&type, "Patient Type (Local/Non-Local)");
 
-    // Buttons
+    // Confirm Button
     auto confirm_btn = Button("✅ Add Patient", [&] {
-        if (name.empty() || ic.empty() || age_str.empty()) return;
+        string error_msg;
+
+        if (!validatePatientInput(name, ic, age_str, gender, phone, type, error_msg)) {
+            showMessage("⚠️Validation Error", error_msg, Color::Yellow);
+            return;
+        }
+
         confirmed = true;
         screen.ExitLoopClosure()();
         });
 
-    auto cancel_btn = Button("❌ Cancel", [&] { screen.ExitLoopClosure()(); });
+    auto cancel_btn = Button("❌ Cancel", [&] {
+        screen.ExitLoopClosure()();
+        });
 
     // Layout
     auto layout = Container::Vertical({
-        name_input, ic_input, age_input, gender_input,
-        phone_input, type_input,
+        name_input, ic_input, age_input,
+        gender_input, phone_input, type_input,
         Container::Horizontal({ confirm_btn, cancel_btn })
         });
 
@@ -135,12 +148,16 @@ void addPatient(sql::Connection* con, int staffID) {
         return vbox({
             text("➕ ADD NEW PATIENT") | bold | color(Color::Green) | center,
             separator(),
-            hbox(text("Name: "), name_input->Render()) | center,
-            hbox(text("IC: "), ic_input->Render()) | center,
-            hbox(text("Age: "), age_input->Render()) | center,
-            hbox(text("Gender: "), gender_input->Render()) | center,
-            hbox(text("Phone: "), phone_input->Render()) | center,
-            hbox(text("Type: "), type_input->Render()) | center,
+            hbox(text("Name         : "), name_input->Render()),
+            hbox(text("IC/Passport  : "), ic_input->Render()),
+            hbox(text("Age          : "), age_input->Render()),
+            hbox(text("Gender       : "), gender_input->Render()),
+            hbox(text("Phone        : "), phone_input->Render()),
+            hbox(text("Type         : "), type_input->Render()),
+            separator(),
+            error_msg.empty()
+                ? filler()
+                : text(error_msg) | color(Color::Red) | center,
             separator(),
             hbox(confirm_btn->Render(), text("   "), cancel_btn->Render()) | center
             }) | borderRounded | center;
@@ -150,10 +167,13 @@ void addPatient(sql::Connection* con, int staffID) {
 
     if (!confirmed) return;
 
+    // ===== DATABASE INSERT =====
     try {
         int age = stoi(age_str);
+
         sql::PreparedStatement* pstmt = con->prepareStatement(
-            "INSERT INTO patients (name, ic_number, age, gender, phone, patient_type, remark) VALUES (?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO patients (name, ic_number, age, gender, phone, patient_type, remark) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)"
         );
         pstmt->setString(1, name);
         pstmt->setString(2, ic);
@@ -174,6 +194,7 @@ void addPatient(sql::Connection* con, int staffID) {
 
 // ✏️ Update specific patient field
 void updatePatient(sql::Connection* con, int staffID) {
+    system("cls");
 	viewPatients(con);
     string id_str, name, ic, age_str, gender, phone, type;
     bool confirmed = false;
@@ -248,6 +269,12 @@ void updatePatient(sql::Connection* con, int staffID) {
     auto type_input = Input(&type, "Type");
 
     auto save_btn = Button("💾 Save Changes", [&] {
+        string error_msg;
+
+        if (!validatePatientInput(name, ic, age_str, gender, phone, type, error_msg)) {
+            showMessage("⚠️ Validation Error", error_msg, Color::Yellow);
+            return;
+        }
         updated = true;
         screen.ExitLoopClosure()();
         });
@@ -301,6 +328,7 @@ void updatePatient(sql::Connection* con, int staffID) {
 
 // 👁️ View all active patients
 void viewPatients(sql::Connection* con) {
+    system("cls");
     auto screen = ScreenInteractive::TerminalOutput();
     vector<vector<string>> rows;
 
@@ -364,17 +392,18 @@ void viewPatients(sql::Connection* con) {
             }) | center;
         });
 
-    auto interactive = CatchEvent(renderer, [&](Event e) {
-        if (e == Event::Escape || e == Event::Return) { screen.ExitLoopClosure()(); return true; }
-        return false;
-        });
+    thread([&] {
+        sleep_for(milliseconds(600));
+        screen.ExitLoopClosure()();
+        }).detach();
 
-    screen.Loop(interactive);
+    screen.Loop(renderer);
 }
 
 
 // 🗑️ Delete Patients
 void deletePatient(sql::Connection* con, int staffID) {
+    system("cls");
 	viewPatients(con);
     string id_str;
     bool proceed = false;
@@ -508,6 +537,9 @@ void patientManagementMenu(sql::Connection* con, int staffID) {
         else if (choice == 2) updatePatient(con, staffID);
         else if (choice == 3) deletePatient(con, staffID);
         else if (choice == 4) searchPatient(con);
-        else break; // Back
+        else {
+            system("cls");
+            break; // Back
+        }
     }
 }

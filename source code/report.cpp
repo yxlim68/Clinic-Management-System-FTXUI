@@ -33,6 +33,7 @@ string getMonthName(int month) {
 // PATIENT SUMMARY (FTXUI table)
 // ============================================================
 void viewPatientSummary(sql::Connection* con) {
+    system("cls");
     auto screen = ScreenInteractive::Fullscreen();
     vector<Element> rows;
 
@@ -89,6 +90,7 @@ void viewPatientSummary(sql::Connection* con) {
 // APPOINTMENT REPORT
 // ============================================================
 void viewAppointmentReport(sql::Connection* con) {
+    system("cls");
     auto screen = ScreenInteractive::Fullscreen();
     vector<Element> rows;
 
@@ -155,6 +157,7 @@ void viewAppointmentReport(sql::Connection* con) {
 // REVENUE SUMMARY
 // ============================================================
 void viewRevenueSummary(sql::Connection* con) {
+    system("cls");
     auto screen = ScreenInteractive::Fullscreen();
     vector<Element> rows;
 
@@ -219,6 +222,7 @@ void viewRevenueSummary(sql::Connection* con) {
 // MEDICINE STOCK REPORT
 // ============================================================
 void viewMedicineReport(sql::Connection* con) {
+    system("cls");
     auto screen = ScreenInteractive::Fullscreen();
     vector<Element> rows;
 

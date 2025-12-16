@@ -62,7 +62,7 @@ UserSession loginUser(sql::Connection* con) {
         auto base_ui =
             vbox({
                 text("╔════════════════════════════════════════════════════════════╗") | color(Color::Blue),
-                text("║               CLINIC MANAGEMENT SYSTEM                      ║") | bold | color(Color::Cyan),
+                text("║               CLINIC MANAGEMENT SYSTEM                     ║") | bold | color(Color::Cyan),
                 text("╚════════════════════════════════════════════════════════════╝") | color(Color::Blue),
                 separator(),
                 text("🔐 Please Log In") | bold | center,

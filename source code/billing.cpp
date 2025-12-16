@@ -12,6 +12,7 @@ using namespace std;
 using namespace ftxui;
 
 void viewBilling(sql::Connection* con) {
+    system("cls");
     auto screen = ftxui::ScreenInteractive::TerminalOutput();
     vector<vector<string>> rows;
 
@@ -95,6 +96,7 @@ void viewBilling(sql::Connection* con) {
 
 
 void createBilling(sql::Connection* con, int staffID) {
+    system("cls");
     auto screen = ftxui::ScreenInteractive::Fullscreen();
 
     string apptID_str;
@@ -236,6 +238,7 @@ void createBilling(sql::Connection* con, int staffID) {
 
 
 void updateBillingStatus(sql::Connection* con, int userID) {
+    system("cls");
 	viewBilling(con);
     using namespace ftxui;
     auto screen = ScreenInteractive::Fullscreen();

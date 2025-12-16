@@ -13,12 +13,14 @@
 using namespace std;
 using namespace sql;
 using namespace ftxui;
-
+using namespace chrono;
+using namespace this_thread;
 
 // =========================================================
 // 👩‍💼 Add Staff (FTXUI Form)
 // =========================================================
 void addStaff(sql::Connection* con) {
+    system("cls");
     string name, ic, phone, email;
     bool submitted = false;
 
@@ -29,7 +31,17 @@ void addStaff(sql::Connection* con) {
     auto input_phone = Input(&phone, "Enter phone");
     auto input_email = Input(&email, "Enter email");
 
-    auto submit_btn = Button(" ➕ Add Staff ", [&] { submitted = true; screen.ExitLoopClosure()(); });
+    auto submit_btn = Button(" ➕ Add Staff ", [&] { 
+        string error_msg;
+
+        if (!validateStaffInput(name, ic, phone, email, error_msg)) {
+            showMessage("⚠️ Validation Error", error_msg, Color::Yellow);
+            return;
+        }
+        submitted = true; 
+        screen.ExitLoopClosure()(); 
+        });
+
     auto cancel_btn = Button(" ❌ Cancel ", [&] { screen.ExitLoopClosure()(); });
 
     auto layout = Container::Vertical({
@@ -100,6 +112,7 @@ void addStaff(sql::Connection* con) {
 // ✏️ Update Staff
 // =========================================================
 void updateStaff(sql::Connection* con) {
+    system("cls");
     viewStaffs(con); // Show current staff first
     auto screen = ftxui::ScreenInteractive::TerminalOutput();
 
@@ -172,6 +185,12 @@ void updateStaff(sql::Connection* con) {
     auto email_input = ftxui::Input(&email, "Email");
 
     auto save_btn = ftxui::Button("💾 Save Changes", [&] {
+        string error_msg;
+
+        if (!validateStaffInput(name, ic, phone, email, error_msg)) {
+            showMessage("⚠️ Validation Error", error_msg, Color::Yellow);
+            return;
+        }
         updated = true;
         screen.ExitLoopClosure()();
         });
@@ -221,6 +240,7 @@ void updateStaff(sql::Connection* con) {
 
 
 void deleteStaff(sql::Connection* con) {
+    system("cls");
     viewStaffs(con); // Show current staff list
     auto screen = ftxui::ScreenInteractive::TerminalOutput();
 
@@ -346,13 +366,11 @@ void deleteStaff(sql::Connection* con) {
     }
 }
 
-
-
-
 // =========================================================
 // 👀 View Staffs
 // =========================================================
 void viewStaffs(sql::Connection* con) {
+    system("cls");
     auto screen = ScreenInteractive::TerminalOutput();
     vector<vector<string>> rows;
 
@@ -417,7 +435,12 @@ void viewStaffs(sql::Connection* con) {
         return false;
         });
 
-    screen.Loop(interactive);
+    thread([&] {
+        sleep_for(milliseconds(600));
+        screen.ExitLoopClosure()();
+        }).detach();
+
+    screen.Loop(renderer);
 }
 
 

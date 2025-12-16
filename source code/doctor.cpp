@@ -12,6 +12,8 @@
 using namespace std;
 using namespace ftxui;
 using namespace sql;
+using namespace chrono;
+using namespace this_thread;
 
 // =========================================================
 // Helper: Clear terminal screen
@@ -27,6 +29,7 @@ inline void clearScreen() {
 // View All Doctors (FTXUI)
 // =========================================================
 void viewDoctors(sql::Connection* con) {
+	clearScreen();
     auto screen = ScreenInteractive::TerminalOutput();
     vector<vector<string>> rows;
 
@@ -96,9 +99,13 @@ void viewDoctors(sql::Connection* con) {
         return false;
         });
 
-    screen.Loop(ui);
-}
+    thread([&] {
+        sleep_for(milliseconds(600));
+        screen.ExitLoopClosure()();
+        }).detach();
 
+    screen.Loop(renderer);
+}
 
 // =========================================================
 // Add Doctor (FTXUI Form)
@@ -116,7 +123,13 @@ void addDoctor(sql::Connection* con) {
     auto input_email = Input(&email, "Enter email");
 
     auto add_btn = Button("✅ Add Doctor", [&] {
-        if (name.empty() || ic.empty() || specialty.empty() || phone.empty()) return;
+        string error_msg;
+
+        if (!validateDoctorInput(name, ic, specialty, phone, email, error_msg)) {
+            showMessage("⚠️ Validation Error", error_msg, Color::Yellow);
+            return;
+        }
+
         try {
             sql::PreparedStatement* userStmt = con->prepareStatement(
                 "INSERT INTO users (username, password, role) VALUES (?, ?, 'Doctor')");
@@ -186,45 +199,44 @@ void addDoctor(sql::Connection* con) {
 // =========================================================
 // Delete Doctor (with confirmation dialog)
 // =========================================================
-
-
 void deleteDoctor(sql::Connection* con) {
+	clearScreen();
     viewDoctors(con); // Display current doctors
-    auto screen = ftxui::ScreenInteractive::TerminalOutput();
+    auto screen = ScreenInteractive::TerminalOutput();
 
     string id_str;
     bool confirmed = false;
 
     // Step 1: Enter Doctor ID
-    auto id_input = ftxui::Input(&id_str, "Enter Doctor ID to delete");
+    auto id_input = Input(&id_str, "Enter Doctor ID to delete");
 
-    auto fetch_btn = ftxui::Button("🔍 Fetch Details", [&] {
+    auto fetch_btn = Button("🔍 Fetch Details", [&] {
         if (!id_str.empty()) {
             confirmed = true;
             screen.ExitLoopClosure()();
         }
         });
-    auto cancel_btn = ftxui::Button("❌ Cancel", [&] { screen.ExitLoopClosure()(); });
+    auto cancel_btn = Button("❌ Cancel", [&] { screen.ExitLoopClosure()(); });
 
-    auto input_layout = ftxui::Container::Vertical({
+    auto input_layout = Container::Vertical({
         id_input,
-        ftxui::Container::Horizontal({ fetch_btn, cancel_btn })
+        Container::Horizontal({ fetch_btn, cancel_btn })
         });
 
-    auto input_renderer = ftxui::Renderer(input_layout, [&] {
-        return ftxui::vbox({
-            ftxui::text("🩺 DELETE DOCTOR") | ftxui::bold | ftxui::color(ftxui::Color::Yellow) | ftxui::center,
-            ftxui::separator(),
-            ftxui::hbox(ftxui::text("Doctor ID: "), id_input->Render()) | ftxui::center,
-            ftxui::separator(),
-            ftxui::hbox(fetch_btn->Render(), ftxui::text("   "), cancel_btn->Render()) | ftxui::center
-            }) | ftxui::borderRounded | ftxui::center;
+    auto input_renderer = Renderer(input_layout, [&] {
+        return vbox({
+            text("🩺 DELETE DOCTOR") | bold | color(Color::Yellow) | center,
+            separator(),
+            hbox(text("Doctor ID: "), id_input->Render()) | center,
+            separator(),
+            hbox(fetch_btn->Render(), text("   "), cancel_btn->Render()) | center
+            }) | borderRounded | center;
         });
 
     screen.Loop(input_renderer);
 
     if (!confirmed) {
-        showMessage("🟡 Cancelled", "Doctor deletion cancelled.", ftxui::Color::Yellow);
+        showMessage("🟡 Cancelled", "Doctor deletion cancelled.", Color::Yellow);
         return;
     }
 
@@ -240,7 +252,7 @@ void deleteDoctor(sql::Connection* con) {
         sql::ResultSet* res = pstmt->executeQuery();
 
         if (!res->next()) {
-            showMessage("⚠️ Not Found", "No doctor found with that ID.", ftxui::Color::Yellow);
+            showMessage("⚠️ Not Found", "No doctor found with that ID.", Color::Yellow);
             delete res;
             delete pstmt;
             return;
@@ -251,37 +263,37 @@ void deleteDoctor(sql::Connection* con) {
         delete pstmt;
     }
     catch (sql::SQLException& e) {
-        showMessage("❌ Error", e.what(), ftxui::Color::Red);
+        showMessage("❌ Error", e.what(), Color::Red);
         return;
     }
 
     // Step 3: Confirmation screen
     bool deleteConfirmed = false;
-    auto yes_btn = ftxui::Button("✅ Yes, Delete", [&] {
+    auto yes_btn = Button("✅ Yes, Delete", [&] {
         deleteConfirmed = true;
         screen.ExitLoopClosure()();
         });
-    auto no_btn = ftxui::Button("❌ Cancel", [&] {
+    auto no_btn = Button("❌ Cancel", [&] {
         screen.ExitLoopClosure()();
         });
 
-    auto confirm_layout = ftxui::Container::Horizontal({ yes_btn, no_btn });
+    auto confirm_layout = Container::Horizontal({ yes_btn, no_btn });
 
-    auto confirm_renderer = ftxui::Renderer(confirm_layout, [&] {
-        return ftxui::vbox({
-            ftxui::text("⚠️ CONFIRM DELETE") | ftxui::bold | ftxui::color(ftxui::Color::Yellow) | ftxui::center,
-            ftxui::separator(),
-            ftxui::text("You are about to delete:") | ftxui::center,
-            ftxui::text(doctorName) | ftxui::bold | ftxui::color(ftxui::Color::Red) | ftxui::center,
-            ftxui::separator(),
-            ftxui::hbox(yes_btn->Render(), ftxui::text("   "), no_btn->Render()) | ftxui::center,
-            ftxui::separator(),
-            ftxui::text("Press ESC to cancel") | ftxui::dim | ftxui::center
-            }) | ftxui::borderRounded | ftxui::center;
+    auto confirm_renderer = Renderer(confirm_layout, [&] {
+        return vbox({
+            text("⚠️ CONFIRM DELETE") | bold | color(Color::Yellow) | center,
+            separator(),
+            text("You are about to delete:") | center,
+            text(doctorName) | bold | color(Color::Red) | center,
+            separator(),
+            hbox(yes_btn->Render(), text("   "), no_btn->Render()) | center,
+            separator(),
+            text("Press ESC to cancel") | dim | center
+            }) | borderRounded | center;
         });
 
-    auto ui = ftxui::CatchEvent(confirm_renderer, [&](ftxui::Event e) {
-        if (e == ftxui::Event::Escape) {
+    auto ui = CatchEvent(confirm_renderer, [&](Event e) {
+        if (e == Event::Escape) {
             screen.ExitLoopClosure()();
             return true;
         }
@@ -291,7 +303,7 @@ void deleteDoctor(sql::Connection* con) {
     screen.Loop(ui);
 
     if (!deleteConfirmed) {
-        showMessage("🟡 Cancelled", "Doctor deletion cancelled.", ftxui::Color::Yellow);
+        showMessage("🟡 Cancelled", "Doctor deletion cancelled.", Color::Yellow);
         return;
     }
 
@@ -305,12 +317,12 @@ void deleteDoctor(sql::Connection* con) {
         delete delStmt;
 
         if (rows > 0)
-            showMessage("✅ Success", "Doctor deleted successfully!", ftxui::Color::Green);
+            showMessage("✅ Success", "Doctor deleted successfully!", Color::Green);
         else
-            showMessage("⚠️ Warning", "No doctor found!", ftxui::Color::Yellow);
+            showMessage("⚠️ Warning", "No doctor found!", Color::Yellow);
     }
     catch (sql::SQLException& e) {
-        showMessage("❌ Error", e.what(), ftxui::Color::Red);
+        showMessage("❌ Error", e.what(), Color::Red);
     }
 }
 
@@ -320,36 +332,37 @@ void deleteDoctor(sql::Connection* con) {
 // 📝 Update Doctor Info (FTXUI)
 // =========================================================
 void updateDoctor(sql::Connection* con) {
+	clearScreen();
     viewDoctors(con); // Show current doctors first
-    auto screen = ftxui::ScreenInteractive::TerminalOutput();
+    auto screen = ScreenInteractive::TerminalOutput();
 
     string id_str, name, ic, specialty, phone, email;
     bool confirmed = false;
 
     // Step 1: Ask for Doctor ID
-    auto id_input = ftxui::Input(&id_str, "Enter Doctor ID to Update");
+    auto id_input = Input(&id_str, "Enter Doctor ID to Update");
 
-    auto fetch_btn = ftxui::Button("🔍 Fetch Details", [&] {
+    auto fetch_btn = Button("🔍 Fetch Details", [&] {
         if (!id_str.empty()) {
             confirmed = true;
             screen.ExitLoopClosure()();
         }
         });
-    auto cancel_btn = ftxui::Button("❌ Cancel", [&] { screen.ExitLoopClosure()(); });
+    auto cancel_btn = Button("❌ Cancel", [&] { screen.ExitLoopClosure()(); });
 
-    auto id_layout = ftxui::Container::Vertical({
+    auto id_layout = Container::Vertical({
         id_input,
-        ftxui::Container::Horizontal({ fetch_btn, cancel_btn })
+        Container::Horizontal({ fetch_btn, cancel_btn })
         });
 
-    auto id_renderer = ftxui::Renderer(id_layout, [&] {
-        return ftxui::vbox({
-            ftxui::text("✏️ UPDATE DOCTOR") | ftxui::bold | ftxui::color(ftxui::Color::Yellow) | ftxui::center,
-            ftxui::separator(),
-            ftxui::hbox(ftxui::text("Doctor ID: "), id_input->Render()) | ftxui::center,
-            ftxui::separator(),
-            ftxui::hbox(fetch_btn->Render(), ftxui::text("   "), cancel_btn->Render()) | ftxui::center
-            }) | ftxui::borderRounded | ftxui::center;
+    auto id_renderer = Renderer(id_layout, [&] {
+        return vbox({
+            text("✏️ UPDATE DOCTOR") | bold | color(Color::Yellow) | center,
+            separator(),
+            hbox(text("Doctor ID: "), id_input->Render()) | center,
+            separator(),
+            hbox(fetch_btn->Render(), text("   "), cancel_btn->Render()) | center
+            }) | borderRounded | center;
         });
 
     screen.Loop(id_renderer);
@@ -364,7 +377,7 @@ void updateDoctor(sql::Connection* con) {
         sql::ResultSet* res = pstmt->executeQuery();
 
         if (!res->next()) {
-            showMessage("⚠️ Not Found", "No doctor found with this ID.", ftxui::Color::Yellow);
+            showMessage("⚠️ Not Found", "No doctor found with this ID.", Color::Yellow);
             delete res;
             delete pstmt;
             return;
@@ -380,42 +393,48 @@ void updateDoctor(sql::Connection* con) {
         delete pstmt;
     }
     catch (sql::SQLException& e) {
-        showMessage("❌ Error", e.what(), ftxui::Color::Red);
+        showMessage("❌ Error", e.what(), Color::Red);
         return;
     }
 
     // Step 3: Update fields
     bool updated = false;
 
-    auto name_input = ftxui::Input(&name, "Name");
-    auto ic_input = ftxui::Input(&ic, "IC Number");
-    auto specialty_input = ftxui::Input(&specialty, "Specialty");
-    auto phone_input = ftxui::Input(&phone, "Phone");
-    auto email_input = ftxui::Input(&email, "Email");
+    auto name_input = Input(&name, "Name");
+    auto ic_input = Input(&ic, "IC Number");
+    auto specialty_input = Input(&specialty, "Specialty");
+    auto phone_input = Input(&phone, "Phone");
+    auto email_input = Input(&email, "Email");
 
-    auto save_btn = ftxui::Button("💾 Save Changes", [&] {
+    auto save_btn = Button("💾 Save Changes", [&] {
+        string error_msg;
+
+        if (!validateDoctorInput(name, ic, specialty, phone, email, error_msg)) {
+            showMessage("⚠️ Validation Error", error_msg, Color::Yellow);
+            return;
+        }
         updated = true;
         screen.ExitLoopClosure()();
         });
-    auto cancel2_btn = ftxui::Button("❌ Cancel", [&] { screen.ExitLoopClosure()(); });
+    auto cancel2_btn = Button("❌ Cancel", [&] { screen.ExitLoopClosure()(); });
 
-    auto update_layout = ftxui::Container::Vertical({
+    auto update_layout = Container::Vertical({
         name_input, ic_input, specialty_input, phone_input, email_input,
-        ftxui::Container::Horizontal({ save_btn, cancel2_btn })
+        Container::Horizontal({ save_btn, cancel2_btn })
         });
 
-    auto update_renderer = ftxui::Renderer(update_layout, [&] {
-        return ftxui::vbox({
-            ftxui::text("✏️ Update Doctor Details") | ftxui::bold | ftxui::color(ftxui::Color::Yellow) | ftxui::center,
-            ftxui::separator(),
-            ftxui::hbox(ftxui::text("Name: "), name_input->Render()) | ftxui::center,
-            ftxui::hbox(ftxui::text("IC Number: "), ic_input->Render()) | ftxui::center,
-            ftxui::hbox(ftxui::text("Specialty: "), specialty_input->Render()) | ftxui::center,
-            ftxui::hbox(ftxui::text("Phone: "), phone_input->Render()) | ftxui::center,
-            ftxui::hbox(ftxui::text("Email: "), email_input->Render()) | ftxui::center,
-            ftxui::separator(),
-            ftxui::hbox(save_btn->Render(), ftxui::text("   "), cancel2_btn->Render()) | ftxui::center
-            }) | ftxui::borderRounded | ftxui::center;
+    auto update_renderer = Renderer(update_layout, [&] {
+        return vbox({
+            text("✏️ Update Doctor Details") | bold | color(Color::Yellow) | center,
+            separator(),
+            hbox(text("Name: "), name_input->Render()) | center,
+            hbox(text("IC Number: "), ic_input->Render()) | center,
+            hbox(text("Specialty: "), specialty_input->Render()) | center,
+            hbox(text("Phone: "), phone_input->Render()) | center,
+            hbox(text("Email: "), email_input->Render()) | center,
+            separator(),
+            hbox(save_btn->Render(), text("   "), cancel2_btn->Render()) | center
+            }) | borderRounded | center;
         });
 
     screen.Loop(update_renderer);
@@ -436,14 +455,12 @@ void updateDoctor(sql::Connection* con) {
         pstmt->executeUpdate();
         delete pstmt;
 
-        showMessage("✅ Success", "Doctor details updated successfully!", ftxui::Color::Green);
+        showMessage("✅ Success", "Doctor details updated successfully!", Color::Green);
     }
     catch (sql::SQLException& e) {
-        showMessage("❌ Error", e.what(), ftxui::Color::Red);
+        showMessage("❌ Error", e.what(), Color::Red);
     }
 }
-
-
 
 // =========================================================
 // 🔒 Update Doctor Password (FTXUI)
