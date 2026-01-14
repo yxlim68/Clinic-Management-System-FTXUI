@@ -22,84 +22,117 @@ extern int showFTXUIMenu(const std::string& title, const std::vector<std::string
 void searchPatient(sql::Connection* con) {
     system("cls");
     auto screen = ScreenInteractive::TerminalOutput();
-    string search_term;
-    auto input = Input(&search_term, "Enter Name or IC");
 
-    bool confirmed = false;
-    auto confirm_btn = Button("🔍 Search", [&] { confirmed = true; screen.ExitLoopClosure()(); });
-    auto cancel_btn = Button("❌ Cancel", [&] { screen.ExitLoopClosure()(); });
+    vector<vector<string>> all_rows;
+    vector<vector<string>> rows;
 
-    auto layout = Container::Vertical({
-        input,
-        Container::Horizontal({ confirm_btn, cancel_btn })
-        });
-
-    auto renderer = Renderer(layout, [&] {
-        return vbox({
-            text("🔍 Search Patient") | bold | color(Color::Cyan) | center,
-            separator(),
-            hbox(text("Search: "), input->Render()) | center,
-            separator(),
-            hbox(confirm_btn->Render(), text("   "), cancel_btn->Render()) | center
-            }) | borderRounded | center;
-        });
-
-    screen.Loop(renderer);
-
-    if (!confirmed || search_term.empty()) return;
+    string search_query;
+    auto search_input = Input(&search_query, "Search ID / Name / IC");
 
     try {
-        sql::PreparedStatement* pstmt = con->prepareStatement(
-            "SELECT * FROM patients WHERE (name LIKE ? OR ic_number LIKE ?)"
+        sql::Statement* stmt = con->createStatement();
+        sql::ResultSet* res = stmt->executeQuery(
+            "SELECT patient_id, name, ic_number, age, gender, phone, patient_type "
+            "FROM patients"
         );
-        string pattern = "%" + search_term + "%";
-        pstmt->setString(1, pattern);
-        pstmt->setString(2, pattern);
-        sql::ResultSet* res = pstmt->executeQuery();
 
-        vector<Element> rows;
-        rows.push_back(hbox({
-            text("ID") | bold | size(WIDTH, EQUAL, 6),
-            text("Name") | bold | size(WIDTH, EQUAL, 20),
-            text("IC") | bold | size(WIDTH, EQUAL, 15),
-            text("Age") | bold | size(WIDTH, EQUAL, 5),
-            text("Gender") | bold | size(WIDTH, EQUAL, 10),
-            text("Phone") | bold | size(WIDTH, EQUAL, 15),
-            text("Type") | bold | size(WIDTH, EQUAL, 10)
-            }) | border);
+        // Header
+        all_rows.push_back({
+            "ID", "Name", "IC Number", "Age", "Gender", "Phone", "Type"
+            });
 
         while (res->next()) {
-            rows.push_back(hbox({
-                text(to_string(res->getInt("patient_id"))) | size(WIDTH, EQUAL, 6),
-                text(res->getString("name").asStdString()) | size(WIDTH, EQUAL, 20),
-                text(res->getString("ic_number").asStdString()) | size(WIDTH, EQUAL, 15),
-                text(to_string(res->getInt("age"))) | size(WIDTH, EQUAL, 5),
-                text(res->getString("gender").asStdString()) | size(WIDTH, EQUAL, 10),
-                text(res->getString("phone").asStdString()) | size(WIDTH, EQUAL, 15),
-                text(res->getString("patient_type").asStdString()) | size(WIDTH, EQUAL, 10)
-                }) | border);
+            all_rows.push_back({
+                to_string(res->getInt("patient_id")),
+                res->getString("name").asStdString(),
+                res->getString("ic_number").asStdString(),
+                to_string(res->getInt("age")),
+                res->getString("gender").asStdString(),
+                res->getString("phone").asStdString(),
+                res->getString("patient_type").asStdString()
+                });
         }
 
         delete res;
-        delete pstmt;
-
-        auto back_btn = Button("⬅ Back", [&] { screen.ExitLoopClosure()(); });
-
-        auto resultRenderer = Renderer(back_btn, [&] {
-            return vbox({
-                text("👁 Search Results") | bold | color(Color::Cyan) | center,
-                separator(),
-                vbox(rows) | vscroll_indicator | frame,
-                separator(),
-                back_btn->Render() | center
-                }) | borderRounded | center;
-            });
-
-        screen.Loop(resultRenderer);
+        delete stmt;
     }
     catch (sql::SQLException& e) {
-        showMessage("❌ Error", e.what(), Color::Red);
+        showMessage("❌ Database Error", e.what(), Color::Red);
+        return;
     }
+
+    if (all_rows.size() <= 1) {
+        showMessage("ℹ️ Info", "No patient records found.", Color::Yellow);
+        return;
+    }
+
+    auto renderer = Renderer(search_input, [&] {
+        rows.clear();
+        rows.push_back(all_rows[0]); // header
+
+        // Live filtering
+        for (size_t i = 1; i < all_rows.size(); ++i) {
+            const auto& row = all_rows[i];
+
+            if (search_query.empty() ||
+                row[0].find(search_query) != string::npos || // ID
+                row[1].find(search_query) != string::npos || // Name
+                row[2].find(search_query) != string::npos) { // IC
+                rows.push_back(row);
+            }
+        }
+
+        Elements table_elements;
+        for (size_t i = 0; i < rows.size(); ++i) {
+            Elements cols;
+            for (const auto& col : rows[i]) {
+                cols.push_back(
+                    text(col)
+                    | center
+                    | size(WIDTH, EQUAL, 18)
+                );
+            }
+
+            auto row_box = hbox(std::move(cols)) | border;
+            if (i == 0)
+                row_box = row_box
+                | bgcolor(Color::Blue)
+                | color(Color::White)
+                | bold;
+
+            table_elements.push_back(row_box);
+        }
+
+        auto table_box = vbox(std::move(table_elements));
+
+        return vbox({
+            text("👤 PATIENT LIST")
+                | bold
+                | color(Color::Cyan)
+                | center,
+            separator(),
+            hbox({
+                text("🔍 "),
+                search_input->Render()
+            }) | border,
+            separator(),
+            table_box | frame | borderRounded,
+            separator(),
+            text("Type to search • ESC or ENTER to return")
+                | dim
+                | center
+            }) | center;
+        });
+
+    auto ui = CatchEvent(renderer, [&](Event e) {
+        if (e == Event::Escape || e == Event::Return) {
+            screen.ExitLoopClosure()();
+            return true;
+        }
+        return false;
+        });
+
+    screen.Loop(ui);
 }
 
 

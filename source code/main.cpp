@@ -84,7 +84,7 @@ int main() {
                 "3. Manage Doctors",
                 "4. Manage Appointments",
                 "5. Manage Medicines & Stock",
-                "6. View Billings",
+                "6. Manage Billings",
                 "7. View Reports",
                 "8. Logout"
         };
@@ -125,17 +125,19 @@ int main() {
                 else if (main_choice == 1) {
                     vector<string> staff_opts = {
                         "1. View Staffs",
-                        "2. Add Staff",
-                        "3. Update Staff",
-                        "4. Delete Staff",
-                        "5. Back"
+                        "2. Search Staffs",
+                        "3. Add Staff",
+                        "4. Update Staff",
+                        "5. Delete Staff",
+                        "6. Back"
                     };
                     while (true) {
                         int c = showFTXUIMenu("👩‍💼 Staff Management", staff_opts);
                         if (c == 0) viewStaffs(con);
-                        else if (c == 1) addStaff(con);
-                        else if (c == 2) updateStaff(con);
-                        else if (c == 3) deleteStaff(con);
+                        else if (c == 1) searchStaffs(con);
+                        else if (c == 2) addStaff(con);
+                        else if (c == 3) updateStaff(con);
+                        else if (c == 4) deleteStaff(con);
                         else {
                             system("cls");
                             break;
@@ -146,17 +148,19 @@ int main() {
                 else if (main_choice == 2) {
                     vector<string> doc_opts = {
                         "1. View Doctors",
-                        "2. Add Doctor",
-                        "3. Update Doctor",
-                        "4. Delete Doctor",
-                        "5. Back"
+                        "2. Search Doctors",
+                        "3. Add Doctor",
+                        "4. Update Doctor",
+                        "5. Delete Doctor",
+                        "6. Back"
                     };
                     while (true) {
                         int c = showFTXUIMenu("👨‍⚕️ Doctor Management", doc_opts);
                         if (c == 0) viewDoctors(con);
-                        else if (c == 1) addDoctor(con);
-                        else if (c == 2) updateDoctor(con);
-                        else if (c == 3) deleteDoctor(con);
+                        else if (c == 1) searchDoctors(con);
+                        else if (c == 2) addDoctor(con);
+                        else if (c == 3) updateDoctor(con);
+                        else if (c == 4) deleteDoctor(con);
                         else {
                             system("cls");
                             break;
@@ -164,22 +168,41 @@ int main() {
                     }
                 }
 
-                else if (main_choice == 3) viewAllAppointments(con);
+                else if (main_choice == 3) {
+                    vector<string> app_opts = {
+                        "1. Search Appointment",
+                        "2. Delete Appointment",
+                        "3. Back"
+                    };
+                    while (true) {
+                        int c = showFTXUIMenu("💊 Appointment Management", app_opts);
+                        if (c == 0) viewAllAppointments(con);
+                        else if (c == 1) deleteAppointment(con);
+                        else {
+                            system("cls");
+                            break;
+                        }
+                    }
+                }
 
                 else if (main_choice == 4) {
                     vector<string> med_opts = {
-                        "1. Add Medicine",
-                        "2. Update Medicine",
-                        "3. Delete Medicine",
-                        "4. View Stock",
-                        "5. Back"
+                        "1. Search Medicine",
+                        "2. Add Medicine",
+                        "3. Update Medicine",
+                        "4. Delete Medicine",
+                        "5. View Stock",
+                        "6. View Logs",
+                        "7. Back"
                     };
                     while (true) {
                         int c = showFTXUIMenu("💊 Medicine Management", med_opts);
-                        if (c == 0) addMedicine(con);
-                        else if (c == 1) updateMedicine(con, currentUser.userID);
-                        else if (c == 2) deleteMedicine(con);
-                        else if (c == 3) viewMedicinesStock(con);
+                        if (c == 0) searchMedicinesStock(con);
+                        else if (c == 1) addMedicine(con);
+                        else if (c == 2) updateMedicine(con, currentUser.userID);
+                        else if (c == 3) deleteMedicine(con);
+                        else if (c == 4) viewMedicinesStock(con);
+                        else if (c == 5) viewMedicineLogs(con);
                         else {
                             system("cls");
                             break;
@@ -187,7 +210,22 @@ int main() {
                     }
                 }
 
-                else if (main_choice == 5) viewBilling(con);
+                else if (main_choice == 5) {
+                    vector<string> app_opts = {
+                        "1. Search Billing",
+                        "2. Delete Billing",
+                        "3. Back"
+                    };
+                    while (true) {
+                        int c = showFTXUIMenu("$$ Billing Management", app_opts);
+                        if (c == 0) searchBilling(con);
+                        else if (c == 1) deleteBilling(con);
+                        else {
+                            system("cls");
+                            break;
+                        }
+                    }
+                }
 
                 else if (main_choice == 6) {
                     vector<string> rep_opts = {

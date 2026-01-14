@@ -24,7 +24,9 @@ inline bool validatePatientInput(
     if (name.length() < 3)
         error_msg = "Name must be at least 3 characters.";
     else if (ic.empty())
-        error_msg = "IC number cannot be empty.";
+        error_msg = "This field cannot be empty.";
+    else if (ic.length() < 9 && ic.length() > 12)
+        error_msg = "This field must between 9 - 12 characters..";
     else if (age_str.empty() || !all_of(age_str.begin(), age_str.end(), ::isdigit))
         error_msg = "Age must be a number.";
     else {
@@ -57,8 +59,10 @@ inline bool validateStaffInput(
 
     if (name.length() < 3)
         error_msg = "Name must be at least 3 characters.";
-    else if (ic.empty())
-        error_msg = "IC number cannot be empty.";
+    else if (ic.empty() || !all_of(ic.begin(), ic.end(), ::isdigit))
+        error_msg = "IC number must be a number.";
+    else if (ic.length() != 12)
+        error_msg = "IC number must be 12 characters..";
     else if (!regex_match(phone, phoneRegex))
         error_msg = "Phone number must be 10–11 digits.";
     else if (!regex_match(email, emailRegex))
@@ -80,8 +84,10 @@ inline bool validateDoctorInput(
 
     if (name.length() < 3)
         error_msg = "Name must be at least 3 characters.";
-    else if (ic.empty())
-        error_msg = "IC number cannot be empty.";
+    else if (ic.empty() || !all_of(ic.begin(), ic.end(), ::isdigit))
+        error_msg = "IC number must be a number.";
+    else if (ic.length() != 12)
+        error_msg = "IC number must be 12 characters..";
     else if (specialty.empty())
         error_msg = "Specialty cannot be empty.";
     else if (!regex_match(phone, phoneRegex))

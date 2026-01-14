@@ -23,4 +23,5 @@ void handlePatientAppointment(sql::Connection* con, int staffID);
 void viewAppointmentsAndManage(sql::Connection* con, int doctorID);
 
 void viewAllAppointments(sql::Connection* con);
+void deleteAppointment(sql::Connection* con);
 #endif

@@ -7,6 +7,7 @@ void addDoctor(sql::Connection* con);
 void updateDoctor(sql::Connection* con);
 void deleteDoctor(sql::Connection* con);
 void viewDoctors(sql::Connection* con);
+void searchDoctors(sql::Connection* con);
 void updateDoctorPassword(sql::Connection* con, int user_id);
 
 #endif

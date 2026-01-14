@@ -85,6 +85,218 @@ void viewMedicinesStock(sql::Connection* con) {
     screen.Loop(interactive);
 }
 
+void searchMedicinesStock(sql::Connection* con) {
+    system("cls");
+    auto screen = ftxui::ScreenInteractive::TerminalOutput();
+
+    vector<vector<string>> all_rows;   // full data
+    vector<vector<string>> rows;       // filtered data
+
+    string search_query;
+    auto search_input = ftxui::Input(&search_query, "Search by ID or Name");
+
+    try {
+        sql::Statement* stmt = con->createStatement();
+        sql::ResultSet* res = stmt->executeQuery(
+            "SELECT medicine_id, name, stock, price FROM medicines ORDER BY medicine_id ASC"
+        );
+
+        // Header
+        all_rows.push_back({ "ID", "Name", "Stock", "Price (RM)" });
+
+        while (res->next()) {
+            all_rows.push_back({
+                to_string(res->getInt("medicine_id")),
+                res->getString("name").asStdString(),
+                to_string(res->getInt("stock")),
+                to_string(res->getDouble("price"))
+                });
+        }
+
+        delete res;
+        delete stmt;
+    }
+    catch (sql::SQLException& e) {
+        showMessage("❌ Database Error", e.what(), ftxui::Color::Red);
+        return;
+    }
+
+    if (all_rows.size() <= 1) {
+        showMessage("ℹ️ Info", "No medicines found.", ftxui::Color::Yellow);
+        return;
+    }
+
+    auto renderer = ftxui::Renderer(search_input, [&] {
+        rows.clear();
+        rows.push_back(all_rows[0]); // header
+
+        // Filter logic
+        for (size_t i = 1; i < all_rows.size(); ++i) {
+            const auto& row = all_rows[i];
+            string id = row[0];
+            string name = row[1];
+
+            if (search_query.empty() ||
+                id.find(search_query) != string::npos ||
+                name.find(search_query) != string::npos) {
+                rows.push_back(row);
+            }
+        }
+
+        ftxui::Elements table_elements;
+        for (size_t i = 0; i < rows.size(); ++i) {
+            ftxui::Elements cols;
+            for (const auto& col : rows[i]) {
+                cols.push_back(
+                    ftxui::text(col)
+                    | ftxui::center
+                    | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, 18)
+                );
+            }
+
+            auto row_box = ftxui::hbox(std::move(cols)) | ftxui::border;
+            if (i == 0)
+                row_box = row_box
+                | ftxui::bgcolor(ftxui::Color::Blue)
+                | ftxui::color(ftxui::Color::White)
+                | ftxui::bold;
+
+            table_elements.push_back(row_box);
+        }
+
+        auto table_box = ftxui::vbox(std::move(table_elements));
+
+        return ftxui::vbox({
+            ftxui::text("💊 MEDICINE STOCK LIST")
+                | ftxui::bold
+                | ftxui::color(ftxui::Color::Cyan)
+                | ftxui::center,
+            ftxui::separator(),
+            ftxui::hbox({
+                ftxui::text("🔍 "),
+                search_input->Render()
+            }) | ftxui::border,
+            ftxui::separator(),
+            table_box | ftxui::frame | ftxui::borderRounded,
+            ftxui::separator(),
+            ftxui::text("Type to search • ESC or ENTER to exit")
+                | ftxui::dim
+                | ftxui::center
+            }) | ftxui::center;
+        });
+
+    auto interactive = ftxui::CatchEvent(renderer, [&](ftxui::Event e) {
+        if (e == ftxui::Event::Escape || e == ftxui::Event::Return) {
+            screen.ExitLoopClosure()();
+            return true;
+        }
+        return false;
+        });
+
+    screen.Loop(interactive);
+}
+
+
+void viewMedicineLog(sql::Connection* con) {
+    system("cls");
+    auto screen = ftxui::ScreenInteractive::TerminalOutput();
+    vector<vector<string>> rows;
+
+    try {
+        sql::Statement* stmt = con->createStatement();
+        sql::ResultSet* res = stmt->executeQuery(
+            "SELECT ml.medicine_id, m.name, ml.change_qty, ml.action, ml.updated_at "
+            "FROM medicine_log ml "
+            "JOIN medicines m ON ml.medicine_id = m.medicine_id "
+            "ORDER BY ml.updated_at DESC"
+        );
+
+        // Table header
+        rows.push_back({
+            "Medicine ID",
+            "Medicine Name",
+            "Qty Change",
+            "Action",
+            "Updated At"
+            });
+
+        while (res->next()) {
+            rows.push_back({
+                to_string(res->getInt("medicine_id")),
+                res->getString("name").asStdString(),
+                to_string(res->getInt("change_qty")),
+                res->getString("action").asStdString(),
+                res->getString("updated_at").asStdString()
+                });
+        }
+
+        delete res;
+        delete stmt;
+    }
+    catch (sql::SQLException& e) {
+        showMessage("❌ Database Error", e.what(), ftxui::Color::Red);
+        return;
+    }
+
+    if (rows.size() <= 1) {
+        showMessage("ℹ️ Info", "No medicine log records found.", ftxui::Color::Yellow);
+        return;
+    }
+
+    // Build table UI
+    ftxui::Elements table_elements;
+    for (size_t i = 0; i < rows.size(); ++i) {
+        ftxui::Elements cols;
+
+        for (const auto& col : rows[i]) {
+            cols.push_back(
+                ftxui::text(col)
+                | ftxui::center
+                | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, 20)
+            );
+        }
+
+        auto row_box = ftxui::hbox(std::move(cols)) | ftxui::border;
+
+        // Header styling
+        if (i == 0) {
+            row_box = row_box
+                | ftxui::bgcolor(ftxui::Color::Blue)
+                | ftxui::color(ftxui::Color::White)
+                | ftxui::bold;
+        }
+
+        table_elements.push_back(row_box);
+    }
+
+    auto table_box = ftxui::vbox(std::move(table_elements));
+
+    auto renderer = ftxui::Renderer([&] {
+        return ftxui::vbox({
+            ftxui::text("📜 MEDICINE STOCK UPDATE LOG")
+                | ftxui::bold
+                | ftxui::color(ftxui::Color::Cyan)
+                | ftxui::center,
+            ftxui::separator(),
+            table_box | ftxui::frame | ftxui::borderRounded,
+            ftxui::separator(),
+            ftxui::text("Press ESC or ENTER to continue")
+                | ftxui::dim
+                | ftxui::center
+            }) | ftxui::center;
+        });
+
+    auto interactive = ftxui::CatchEvent(renderer, [&](ftxui::Event e) {
+        if (e == ftxui::Event::Escape || e == ftxui::Event::Return) {
+            screen.ExitLoopClosure()();
+            return true;
+        }
+        return false;
+        });
+
+    screen.Loop(interactive);
+}
+
 
 // Add new medicine (Admin only)
 void addMedicine(sql::Connection* con) {
@@ -541,55 +753,76 @@ void addMedicineStock(sql::Connection* con, int userID) {
     auto qty_input = Input(&qty_str, "Enter quantity to add");
 
     auto add_btn = Button("➕ Add Stock", [&] {
-        if (medID_str.empty() || qty_str.empty()) return;
-        try {
-            int medID = stoi(medID_str);
-            int qty = stoi(qty_str);
 
-            // 1. Get current stock
-            sql::PreparedStatement* pstmt1 = con->prepareStatement(
+        // ===== EMPTY CHECK =====
+        if (medID_str.empty() || qty_str.empty()) {
+            showMessage("⚠️ Warning", "Medicine ID and Quantity cannot be empty.", Color::Yellow);
+            return;
+        }
+
+        // ===== DIGIT ONLY CHECK =====
+        if (!all_of(medID_str.begin(), medID_str.end(), ::isdigit) ||
+            !all_of(qty_str.begin(), qty_str.end(), ::isdigit)) {
+            showMessage("⚠️ Invalid Input", "Please enter valid positive integers only.", Color::Yellow);
+            return;
+        }
+
+        int medID = stoi(medID_str);
+        int qty = stoi(qty_str);
+
+        // ===== NEGATIVE / ZERO CHECK =====
+        if (medID <= 0 || qty <= 0) {
+            showMessage("⚠️ Invalid Input", "Values must be greater than zero.", Color::Yellow);
+            return;
+        }
+
+        try {
+            // ===== CHECK MEDICINE EXISTS =====
+            sql::PreparedStatement* checkStmt = con->prepareStatement(
                 "SELECT stock FROM medicines WHERE medicine_id=?"
             );
-            pstmt1->setInt(1, medID);
-            sql::ResultSet* res = pstmt1->executeQuery();
-            int oldStock = 0;
-            if (res->next()) oldStock = res->getInt("stock");
-            delete res;
-            delete pstmt1;
+            checkStmt->setInt(1, medID);
+            sql::ResultSet* res = checkStmt->executeQuery();
 
-            // 2. Update stock
+            if (!res->next()) {
+                delete res;
+                delete checkStmt;
+                showMessage("⚠️ Warning", "Medicine ID not found.", Color::Yellow);
+                return;
+            }
+
+            int oldStock = res->getInt("stock");
+            delete res;
+            delete checkStmt;
+
+            // ===== UPDATE STOCK =====
             sql::PreparedStatement* pstmt2 = con->prepareStatement(
                 "UPDATE medicines SET stock = stock + ? WHERE medicine_id=?"
             );
             pstmt2->setInt(1, qty);
             pstmt2->setInt(2, medID);
-            int rows = pstmt2->executeUpdate();
+            pstmt2->executeUpdate();
             delete pstmt2;
 
-            if (rows > 0) {
-                // 3. Insert log
-                sql::PreparedStatement* logStmt = con->prepareStatement(
-                    "INSERT INTO medicine_log (medicine_id, updated_by, updated_field, old_value, new_value) "
-                    "VALUES (?, ?, 'stock', ?, ?)"
-                );
-                logStmt->setInt(1, medID);
-                logStmt->setInt(2, userID);
-                logStmt->setString(3, to_string(oldStock));
-                logStmt->setString(4, to_string(oldStock + qty));
-                logStmt->executeUpdate();
-                delete logStmt;
+            // ===== INSERT LOG =====
+            sql::PreparedStatement* logStmt = con->prepareStatement(
+                "INSERT INTO medicine_log (medicine_id, updated_by, updated_field, old_value, new_value) "
+                "VALUES (?, ?, 'stock', ?, ?)"
+            );
+            logStmt->setInt(1, medID);
+            logStmt->setInt(2, userID);
+            logStmt->setString(3, to_string(oldStock));
+            logStmt->setString(4, to_string(oldStock + qty));
+            logStmt->executeUpdate();
+            delete logStmt;
 
-                showMessage("✅ Success", "Stock updated successfully!", Color::Green);
-                success = true;
-            }
-            else {
-                showMessage("⚠️ Warning", "Invalid medicine ID.", Color::Yellow);
-            }
+            showMessage("✅ Success", "Stock updated successfully!", Color::Green);
+            success = true;
+            screen.ExitLoopClosure()();
         }
         catch (sql::SQLException& e) {
             showMessage("❌ Error", e.what(), Color::Red);
         }
-        screen.ExitLoopClosure()();
         });
 
     auto cancel_btn = Button("❌ Cancel", [&] {
@@ -614,23 +847,22 @@ void addMedicineStock(sql::Connection* con, int userID) {
         });
 
     screen.Loop(renderer);
-
 }
 
 void viewMedicineLogs(sql::Connection* con) {
     system("cls");
-    auto screen = ScreenInteractive::Fullscreen();
+    auto screen = ftxui::ScreenInteractive::Fullscreen();
 
     vector<vector<string>> data;
 
     try {
         sql::Statement* stmt = con->createStatement();
         sql::ResultSet* res = stmt->executeQuery(
-            "SELECT l.log_id, l.medicine_id, m.name, l.updated_field, l.old_value, "
-            "l.new_value, u.username, l.updated_at "
+            "SELECT l.log_id, l.medicine_id, m.name, l.updated_field, "
+            "l.old_value, l.new_value, u.username, l.updated_at "
             "FROM medicine_log l "
-            "JOIN medicines m ON l.medicine_id=m.medicine_id "
-            "JOIN users u ON l.updated_by=u.user_id "
+            "JOIN medicines m ON l.medicine_id = m.medicine_id "
+            "JOIN users u ON l.updated_by = u.user_id "
             "ORDER BY l.updated_at DESC"
         );
 
@@ -651,42 +883,81 @@ void viewMedicineLogs(sql::Connection* con) {
         delete stmt;
     }
     catch (sql::SQLException& e) {
-        showMessage("❌ Error", e.what(), Color::Red);
+        showMessage("❌ Database Error", e.what(), ftxui::Color::Red);
         return;
     }
 
-    auto back_btn = Button("🔙 Back", [&] { screen.ExitLoopClosure()(); });
+    auto back_btn = Button("🔙 Back", [&] {
+        screen.ExitLoopClosure()();
+        });
 
     auto renderer = Renderer([&] {
         Elements rows;
-        rows.push_back(text("📜 MEDICINE LOG HISTORY") | bold | color(Color::Green) | center);
-        rows.push_back(separator());
-        string header = formatRow({
-            {"Log ID",8}, {"Med ID",8}, {"Medicine",20},
-            {"Field",12}, {"Old",12}, {"New",12},
-            {"By",15}, {"Timestamp",25}
-            });
-        rows.push_back(text(header) | bold | center);
+
+        // Title
+        rows.push_back(
+            text("📜 MEDICINE LOG HISTORY")
+            | bold | color(Color::Cyan) | center
+        );
         rows.push_back(separator());
 
+        // Header
+        rows.push_back(
+            text(formatRow({
+                {"Log ID", 7},
+                {"Med ID", 7},
+                {"Medicine", 20},
+                {"Field", 14},
+                {"Old Value", 14},
+                {"New Value", 14},
+                {"Updated By", 15},
+                {"Timestamp", 22}
+                }))
+            | bold | center
+        );
+        rows.push_back(separator());
+
+        // Data rows
         if (data.empty()) {
-            rows.push_back(text("No medicine logs found.") | color(Color::Yellow) | center);
+            rows.push_back(
+                text("No medicine logs found.")
+                | color(Color::Yellow) | center
+            );
         }
         else {
-            for (auto& row : data) {
-                string line = formatRow({
-                    {row[0],8}, {row[1],8}, {row[2],20},
-                    {row[3],12}, {row[4],12}, {row[5],12},
-                    {row[6],15}, {row[7],25}
-                    });
-                rows.push_back(text(line) | center);
+            for (const auto& row : data) {
+                rows.push_back(
+                    text(formatRow({
+                        {row[0], 7},
+                        {row[1], 7},
+                        {row[2], 20},
+                        {row[3], 14},
+                        {row[4], 14},
+                        {row[5], 14},
+                        {row[6], 15},
+                        {row[7], 22}
+                        }))
+                    | center
+                );
             }
         }
 
         rows.push_back(separator());
-        rows.push_back(hbox(back_btn->Render()) | center);
-        return vbox(std::move(rows)) | borderRounded | center | size(HEIGHT, LESS_THAN, 40);
+
+        return vbox(std::move(rows))
+            | borderRounded
+            | center
+            | size(HEIGHT, LESS_THAN, 42);
         });
 
-    screen.Loop(renderer);
+    auto handler = CatchEvent(renderer, [&](Event e) {
+        if (e == Event::Escape) {
+            screen.ExitLoopClosure()();
+            return true;
+        }
+        return false;
+        });
+
+    screen.Loop(handler);
 }
+

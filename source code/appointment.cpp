@@ -15,6 +15,7 @@ using namespace ftxui;
 using namespace std;
 
 void handlePatientAppointment(sql::Connection* con, int staffID) {
+	system("cls");
     auto screen = ScreenInteractive::Fullscreen();
 
     // ================= SEARCH STEP =================
@@ -119,6 +120,7 @@ void handlePatientAppointment(sql::Connection* con, int staffID) {
         }
     }
 
+    int selectedDoctorID = 0;
     // SAVE or REGISTER button
     auto save_btn = Button(found ? "💾 Update & Create Appointment" : "💾 Register & Create Appointment", [&] {
         try {
@@ -163,14 +165,68 @@ void handlePatientAppointment(sql::Connection* con, int staffID) {
                 delete update;
             }
 
+            vector<int> doctorIDs;
+            vector<string> doctorNames;
+
+            sql::Statement* stmt = con->createStatement();
+            sql::ResultSet* res = stmt->executeQuery(
+                "SELECT doctor_id, name, specialty FROM doctors"
+            );
+
+            while (res->next()) {
+                doctorIDs.push_back(res->getInt("doctor_id"));
+                doctorNames.push_back(
+                    res->getString("name") + " (" + res->getString("specialty") + ")"
+                );
+            }
+
+            delete res;
+            delete stmt;
+
+            int doctorIndex = 0;
+            auto doctor_menu = Menu(&doctorNames, &doctorIndex);
+
+            auto select_btn = Button("✅ Select Doctor", [&] {
+                selectedDoctorID = doctorIDs[doctorIndex];
+                screen.ExitLoopClosure()();
+                });
+
+            auto cancel_btn = Button("❌ Cancel", [&] {
+                selectedDoctorID = 0;
+                screen.ExitLoopClosure()();
+                });
+
+            auto doctor_container = Container::Vertical({
+                doctor_menu,
+                Container::Horizontal({ select_btn, cancel_btn })
+                });
+
+            auto doctor_renderer = Renderer(doctor_container, [&] {
+                return vbox({
+                    text("🩺 SELECT DOCTOR") | bold | center,
+                    separator(),
+                    doctor_menu->Render() | border,
+                    separator(),
+                    hbox(select_btn->Render(), text("   "), cancel_btn->Render()) | center
+                    }) | borderRounded | center;
+                });
+
+            screen.Loop(doctor_renderer);
+
+            if (selectedDoctorID == 0) {
+                showMessage("⚠️ Cancelled", "Doctor selection cancelled.", Color::Yellow);
+                return;
+            }
+
             // Create appointment
             sql::PreparedStatement* appoint = con->prepareStatement(
-                "INSERT INTO appointments (patient_id, appointment_date, status, created_by) "
-                "VALUES (?, ?, 'Waiting', ?)"
+                "INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, created_by) "
+                "VALUES (?, ?, ?, 'Waiting', ?)"
             );
             appoint->setInt(1, patientID);
-            appoint->setString(2, date_str);
-            appoint->setInt(3, staffID);
+            appoint->setInt(2, selectedDoctorID);
+            appoint->setString(3, date_str);
+            appoint->setInt(4, staffID);
             appoint->executeUpdate();
             delete appoint;
 
@@ -216,11 +272,15 @@ void handlePatientAppointment(sql::Connection* con, int staffID) {
 // ============================================================
 void viewAllAppointments(sql::Connection* con) {
     auto screen = ftxui::ScreenInteractive::TerminalOutput();
+
+    vector<vector<string>> all_rows;
     vector<vector<string>> rows;
+
+    string search_query;
+    auto search_input = ftxui::Input(&search_query, "Search Appt / Patient / Doctor / Status");
 
     try {
         sql::Statement* stmt = con->createStatement();
-
         sql::ResultSet* res = stmt->executeQuery(
             "SELECT a.appointment_id, p.name AS patient_name, d.name AS doctor_name, "
             "a.appointment_date, a.status, a.diagnosis, "
@@ -235,13 +295,23 @@ void viewAllAppointments(sql::Connection* con) {
         );
 
         // Header
-        rows.push_back({ "ApptID", "Patient", "Doctor", "Date", "Status", "Diagnosis", "Prescription" });
+        all_rows.push_back({
+            "ApptID", "Patient", "Doctor", "Date",
+            "Status", "Diagnosis", "Prescription"
+            });
 
         while (res->next()) {
-            string prescription = res->isNull("prescription_list") ? "-" : res->getString("prescription_list").asStdString();
-            string diagnosis = res->isNull("diagnosis") ? "-" : res->getString("diagnosis").asStdString();
+            string prescription =
+                res->isNull("prescription_list")
+                ? "-"
+                : res->getString("prescription_list").asStdString();
 
-            rows.push_back({
+            string diagnosis =
+                res->isNull("diagnosis")
+                ? "-"
+                : res->getString("diagnosis").asStdString();
+
+            all_rows.push_back({
                 to_string(res->getInt("appointment_id")),
                 res->getString("patient_name").asStdString(),
                 res->getString("doctor_name").asStdString(),
@@ -260,39 +330,74 @@ void viewAllAppointments(sql::Connection* con) {
         return;
     }
 
-    if (rows.size() <= 1) {
+    if (all_rows.size() <= 1) {
         showMessage("ℹ️ Info", "No appointments found.", ftxui::Color::Yellow);
         return;
     }
 
-    // Column widths
     vector<int> col_widths = { 8, 20, 20, 15, 15, 20, 75 };
 
-    ftxui::Elements table_elements;
-    for (size_t i = 0; i < rows.size(); ++i) {
-        ftxui::Elements cols;
-        for (size_t j = 0; j < rows[i].size(); ++j) {
-            cols.push_back(ftxui::text(rows[i][j]) | ftxui::center | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, col_widths[j]));
+    auto renderer = ftxui::Renderer(search_input, [&] {
+        rows.clear();
+        rows.push_back(all_rows[0]); // header
+
+        // Filtering logic
+        for (size_t i = 1; i < all_rows.size(); ++i) {
+            const auto& r = all_rows[i];
+
+            if (search_query.empty() ||
+                r[0].find(search_query) != string::npos || // Appt ID
+                r[1].find(search_query) != string::npos || // Patient
+                r[2].find(search_query) != string::npos || // Doctor
+                r[4].find(search_query) != string::npos || // Status
+                r[5].find(search_query) != string::npos) { // Diagnosis
+                rows.push_back(r);
+            }
         }
 
-        auto row_box = ftxui::hbox(std::move(cols)) | ftxui::border;
-        if (i == 0) row_box = row_box | ftxui::bgcolor(ftxui::Color::Blue) | ftxui::color(ftxui::Color::White) | ftxui::bold;
-        table_elements.push_back(row_box);
-    }
+        ftxui::Elements table_elements;
+        for (size_t i = 0; i < rows.size(); ++i) {
+            ftxui::Elements cols;
+            for (size_t j = 0; j < rows[i].size(); ++j) {
+                cols.push_back(
+                    ftxui::text(rows[i][j])
+                    | ftxui::center
+                    | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, col_widths[j])
+                );
+            }
 
-    auto table_box = ftxui::vbox(std::move(table_elements));
+            auto row_box = ftxui::hbox(std::move(cols)) | ftxui::border;
+            if (i == 0)
+                row_box = row_box
+                | ftxui::bgcolor(ftxui::Color::Blue)
+                | ftxui::color(ftxui::Color::White)
+                | ftxui::bold;
 
-    auto renderer = ftxui::Renderer([&] {
+            table_elements.push_back(row_box);
+        }
+
+        auto table_box = ftxui::vbox(std::move(table_elements));
+
         return ftxui::vbox({
-            ftxui::text("📅 ALL APPOINTMENTS") | ftxui::bold | ftxui::color(ftxui::Color::Cyan) | ftxui::center,
+            ftxui::text("📅 ALL APPOINTMENTS")
+                | ftxui::bold
+                | ftxui::color(ftxui::Color::Cyan)
+                | ftxui::center,
+            ftxui::separator(),
+            ftxui::hbox({
+                ftxui::text("🔍 "),
+                search_input->Render()
+            }) | ftxui::border,
             ftxui::separator(),
             table_box | ftxui::frame | ftxui::borderRounded,
             ftxui::separator(),
-            ftxui::text("Press ESC or ENTER to continue") | ftxui::dim | ftxui::center
+            ftxui::text("Type to search • ESC or ENTER to return")
+                | ftxui::dim
+                | ftxui::center
             }) | ftxui::center;
         });
 
-    auto interactive = ftxui::CatchEvent(renderer, [&](ftxui::Event e) {
+    auto ui = ftxui::CatchEvent(renderer, [&](ftxui::Event e) {
         if (e == ftxui::Event::Escape || e == ftxui::Event::Return) {
             screen.ExitLoopClosure()();
             return true;
@@ -300,7 +405,155 @@ void viewAllAppointments(sql::Connection* con) {
         return false;
         });
 
-    screen.Loop(interactive);
+    screen.Loop(ui);
+}
+
+void deleteAppointment(sql::Connection* con) {
+    system("cls");
+    viewAllAppointments(con); // Show existing appointments
+
+    auto screen = ScreenInteractive::TerminalOutput();
+
+    string id_str;
+    bool proceed = false;
+
+    // STEP 1: Enter Appointment ID
+    auto id_input = Input(&id_str, "Enter Appointment ID to delete");
+
+    auto fetch_btn = Button("🔍 Fetch Details", [&] {
+        if (!id_str.empty()) {
+            proceed = true;
+            screen.ExitLoopClosure()();
+        }
+        });
+
+    auto cancel_btn = Button("❌ Cancel", [&] {
+        screen.ExitLoopClosure()();
+        });
+
+    auto input_layout = Container::Vertical({
+        id_input,
+        Container::Horizontal({ fetch_btn, cancel_btn })
+        });
+
+    auto input_renderer = Renderer(input_layout, [&] {
+        return vbox({
+            text("📅 DELETE APPOINTMENT") | bold | color(Color::Yellow) | center,
+            separator(),
+            hbox(text("Appointment ID: "), id_input->Render()) | center,
+            separator(),
+            hbox(fetch_btn->Render(), text("   "), cancel_btn->Render()) | center
+            }) | borderRounded | center;
+        });
+
+    screen.Loop(input_renderer);
+
+    if (!proceed) {
+        showMessage("🟡 Cancelled", "Appointment deletion cancelled.", Color::Yellow);
+        return;
+    }
+
+    int apptID = stoi(id_str);
+    string patientName, doctorName, apptDate;
+
+    // STEP 2: Fetch appointment details
+    try {
+        sql::PreparedStatement* pstmt = con->prepareStatement(
+            "SELECT p.name AS patient, d.name AS doctor, a.appointment_date "
+            "FROM appointments a "
+            "JOIN patients p ON a.patient_id=p.patient_id "
+            "JOIN doctors d ON a.doctor_id=d.doctor_id "
+            "WHERE a.appointment_id=?"
+        );
+        pstmt->setInt(1, apptID);
+        sql::ResultSet* res = pstmt->executeQuery();
+
+        if (!res->next()) {
+            showMessage("⚠️ Not Found", "No appointment found with that ID.", Color::Yellow);
+            delete res;
+            delete pstmt;
+            return;
+        }
+
+        patientName = res->getString("patient");
+        doctorName = res->getString("doctor");
+        apptDate = res->getString("appointment_date");
+
+        delete res;
+        delete pstmt;
+    }
+    catch (sql::SQLException& e) {
+        showMessage("❌ Error", e.what(), Color::Red);
+        return;
+    }
+
+    // STEP 3: Confirmation screen
+    bool deleteConfirmed = false;
+
+    auto yes_btn = Button("✅ Yes, Delete", [&] {
+        deleteConfirmed = true;
+        screen.ExitLoopClosure()();
+        });
+
+    auto no_btn = Button("❌ Cancel", [&] {
+        screen.ExitLoopClosure()();
+        });
+
+    auto confirm_layout = Container::Horizontal({ yes_btn, no_btn });
+
+    auto confirm_renderer = Renderer(confirm_layout, [&] {
+        return vbox({
+            text("⚠️ CONFIRM DELETE") | bold | color(Color::Yellow) | center,
+            separator(),
+            text("Patient: " + patientName) | center,
+            text("Doctor : " + doctorName) | center,
+            text("Date   : " + apptDate) | center,
+            separator(),
+            hbox(yes_btn->Render(), text("   "), no_btn->Render()) | center,
+            separator(),
+            text("This action cannot be undone") | dim | center
+            }) | borderRounded | center;
+        });
+
+    auto ui = CatchEvent(confirm_renderer, [&](Event e) {
+        if (e == Event::Escape) {
+            screen.ExitLoopClosure()();
+            return true;
+        }
+        return false;
+        });
+
+    screen.Loop(ui);
+
+    if (!deleteConfirmed) {
+        showMessage("🟡 Cancelled", "Appointment deletion cancelled.", Color::Yellow);
+        return;
+    }
+
+    // STEP 4: Delete appointment (prescriptions first)
+    try {
+        sql::PreparedStatement* delPres = con->prepareStatement(
+            "DELETE FROM prescriptions WHERE appointment_id=?"
+        );
+        delPres->setInt(1, apptID);
+        delPres->execute();
+        delete delPres;
+
+        sql::PreparedStatement* delAppt = con->prepareStatement(
+            "DELETE FROM appointments WHERE appointment_id=?"
+        );
+        delAppt->setInt(1, apptID);
+        int rows = delAppt->executeUpdate();
+        delete delAppt;
+
+        if (rows > 0)
+            showMessage("✅ Success", "Appointment deleted successfully!", Color::Green);
+        else
+            showMessage("⚠️ Warning", "Appointment not found!", Color::Yellow);
+    }
+    catch (sql::SQLException& e) {
+        showMessage("❌ Error", e.what(), Color::Red);
+    }
 }
 
 
@@ -816,15 +1069,28 @@ void viewAppointmentsAndManage(sql::Connection* con, int userID) {
                             auto yes = Button("✅ Confirm & Complete", [&] { confirmed = true; confirm_screen.ExitLoopClosure()(); });
                             auto no = Button("❌ Cancel", [&] { confirm_screen.ExitLoopClosure()(); });
 
+                            auto summary_renderer = [&] {
+                                std::vector<Element> lines;
+                                std::istringstream iss(summ.str());
+                                std::string line;
+
+                                while (std::getline(iss, line)) {
+                                    lines.push_back(text(line) | center);
+                                }
+
+                                return vbox(lines);
+                                };
+
                             auto rendererC = Renderer(Container::Horizontal({ yes, no }), [&] {
                                 return vbox({
                                     text("🧾 Prescription Summary") | bold | center,
                                     separator(),
-                                    text(summ.str()) | center,
+                                    summary_renderer(),
                                     separator(),
-                                    hbox(yes->Render() | center, text("   "), no->Render() | center) | center
+                                    hbox(yes->Render(), text("   "), no->Render()) | center
                                     }) | borderRounded | center;
                                 });
+
 
                             auto uiC = CatchEvent(rendererC, [&](Event e) {
                                 if (e == Event::Escape) { confirm_screen.ExitLoopClosure()(); return true; }

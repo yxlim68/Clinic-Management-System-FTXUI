@@ -107,6 +107,119 @@ void viewDoctors(sql::Connection* con) {
     screen.Loop(renderer);
 }
 
+void searchDoctors(sql::Connection* con) {
+    clearScreen();
+    auto screen = ScreenInteractive::TerminalOutput();
+
+    vector<vector<string>> all_rows;
+    vector<vector<string>> rows;
+
+    string search_query;
+    auto search_input = Input(&search_query, "Search ID / Name / Specialty");
+
+    try {
+        sql::Statement* stmt = con->createStatement();
+        sql::ResultSet* res = stmt->executeQuery(
+            "SELECT doctor_id, name, ic_number, specialty, phone, email FROM doctors"
+        );
+
+        // Header
+        all_rows.push_back({ "ID", "Name", "IC Number", "Specialty", "Phone", "Email" });
+
+        while (res->next()) {
+            all_rows.push_back({
+                to_string(res->getInt("doctor_id")),
+                res->getString("name").asStdString(),
+                res->getString("ic_number").asStdString(),
+                res->getString("specialty").asStdString(),
+                res->getString("phone").asStdString(),
+                res->getString("email").asStdString()
+                });
+        }
+
+        delete res;
+        delete stmt;
+    }
+    catch (sql::SQLException& e) {
+        showMessage("❌ Database Error", e.what(), Color::Red);
+        return;
+    }
+
+    if (all_rows.size() <= 1) {
+        showMessage("ℹ️ Info", "No doctor records found.", Color::Yellow);
+        return;
+    }
+
+    auto renderer = Renderer(search_input, [&] {
+        rows.clear();
+        rows.push_back(all_rows[0]); // header
+
+        // Filtering
+        for (size_t i = 1; i < all_rows.size(); ++i) {
+            const auto& row = all_rows[i];
+
+            if (search_query.empty() ||
+                row[0].find(search_query) != string::npos || // ID
+                row[1].find(search_query) != string::npos || // Name
+                row[3].find(search_query) != string::npos) { // Specialty
+                rows.push_back(row);
+            }
+        }
+
+        Elements table_elements;
+        for (size_t i = 0; i < rows.size(); ++i) {
+            Elements cols;
+            for (const auto& col : rows[i]) {
+                cols.push_back(
+                    text(col)
+                    | center
+                    | size(WIDTH, EQUAL, 18)
+                );
+            }
+
+            auto row_box = hbox(std::move(cols)) | border;
+            if (i == 0)
+                row_box = row_box
+                | bgcolor(Color::Blue)
+                | color(Color::White)
+                | bold;
+
+            table_elements.push_back(row_box);
+        }
+
+        auto table_box = vbox(std::move(table_elements));
+
+        return vbox({
+            text("👨‍⚕️ DOCTOR LIST")
+                | bold
+                | color(Color::Cyan)
+                | center,
+            separator(),
+            hbox({
+                text("🔍 "),
+                search_input->Render()
+            }) | border,
+            separator(),
+            table_box | frame | borderRounded,
+            separator(),
+            text("Type to search • ESC or ENTER to return")
+                | dim
+                | center
+            }) | center;
+        });
+
+    auto ui = CatchEvent(renderer, [&](Event e) {
+        if (e == Event::Escape || e == Event::Return) {
+            screen.ExitLoopClosure()();
+            return true;
+        }
+        return false;
+        });
+
+    screen.Loop(ui);
+}
+
+
 // =========================================================
 // Add Doctor (FTXUI Form)
 // =========================================================
@@ -134,7 +247,7 @@ void addDoctor(sql::Connection* con) {
             sql::PreparedStatement* userStmt = con->prepareStatement(
                 "INSERT INTO users (username, password, role) VALUES (?, ?, 'Doctor')");
             userStmt->setString(1, name);
-            userStmt->setString(2, ic);
+            userStmt->setString(2, "df12b65401029cab");
             userStmt->executeUpdate();
             delete userStmt;
 

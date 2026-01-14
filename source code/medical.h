@@ -11,5 +11,6 @@ void viewMedicinesStock(sql::Connection* con);
 void dispenseMedicine(sql::Connection* con);
 void addMedicineStock(sql::Connection* con, int userID);
 void viewMedicineLogs(sql::Connection* con);
+void searchMedicinesStock(sql::Connection* con);
 
 #endif

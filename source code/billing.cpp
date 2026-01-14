@@ -1,4 +1,5 @@
 ﻿#include "billing.h"
+#include "appointment.h"
 #include "formatting/input_validation.h"
 #include <cppconn/prepared_statement.h>
 #include <cppconn/resultset.h>
@@ -97,6 +98,7 @@ void viewBilling(sql::Connection* con) {
 
 void createBilling(sql::Connection* con, int staffID) {
     system("cls");
+    viewAllAppointments(con);
     auto screen = ftxui::ScreenInteractive::Fullscreen();
 
     string apptID_str;
@@ -366,6 +368,276 @@ void updateBillingStatus(sql::Connection* con, int userID) {
             showMessage("✅ Success", "Payment status updated to " + newStatus, Color::Green);
         else
             showMessage("⚠️ Warning", "Bill not found!", Color::Yellow);
+    }
+    catch (sql::SQLException& e) {
+        showMessage("❌ Error", e.what(), Color::Red);
+    }
+}
+
+void searchBilling(sql::Connection* con) {
+	system("cls");
+    auto screen = ScreenInteractive::TerminalOutput();
+
+    vector<vector<string>> all_rows;
+    vector<vector<string>> rows;
+
+    string search_query;
+    auto search_input = Input(&search_query, "Search Bill / Patient / Doctor / Status");
+
+    try {
+        sql::Statement* stmt = con->createStatement();
+        sql::ResultSet* res = stmt->executeQuery(
+            "SELECT b.bill_id, b.appointment_id, p.name AS patient, d.name AS doctor, "
+            "IFNULL(s.name,'-') AS staff, b.total_amount, b.payment_status, b.created_at "
+            "FROM billing b "
+            "JOIN appointments a ON b.appointment_id = a.appointment_id "
+            "JOIN patients p ON a.patient_id = p.patient_id "
+            "JOIN doctors d ON a.doctor_id = d.doctor_id "
+            "LEFT JOIN staffs s ON b.updated_by = s.staff_id "
+            "ORDER BY b.created_at DESC"
+        );
+
+        // Header
+        all_rows.push_back({
+            "Bill ID", "Appt ID", "Patient", "Doctor",
+            "Created By", "Total (RM)", "Status", "Created At"
+            });
+
+        while (res->next()) {
+            all_rows.push_back({
+                to_string(res->getInt("bill_id")),
+                to_string(res->getInt("appointment_id")),
+                res->getString("patient").asStdString(),
+                res->getString("doctor").asStdString(),
+                res->getString("staff").asStdString(),
+                to_string(res->getDouble("total_amount")),
+                res->getString("payment_status").asStdString(),
+                res->getString("created_at").asStdString()
+                });
+        }
+
+        delete res;
+        delete stmt;
+    }
+    catch (sql::SQLException& e) {
+        showMessage("❌ Database Error", e.what(), Color::Red);
+        return;
+    }
+
+    if (all_rows.size() <= 1) {
+        showMessage("ℹ️ Info", "No billing records found.", Color::Yellow);
+        return;
+    }
+
+    vector<int> col_widths = { 8, 8, 18, 18, 18, 12, 12, 22 };
+
+    auto renderer = Renderer(search_input, [&] {
+        rows.clear();
+        rows.push_back(all_rows[0]); // header
+
+        // Live filtering
+        for (size_t i = 1; i < all_rows.size(); ++i) {
+            const auto& r = all_rows[i];
+
+            if (search_query.empty() ||
+                r[0].find(search_query) != string::npos || // Bill ID
+                r[1].find(search_query) != string::npos || // Appt ID
+                r[2].find(search_query) != string::npos || // Patient
+                r[3].find(search_query) != string::npos || // Doctor
+                r[6].find(search_query) != string::npos) { // Status
+                rows.push_back(r);
+            }
+        }
+
+        Elements table_elements;
+        for (size_t i = 0; i < rows.size(); ++i) {
+            Elements cols;
+            for (size_t j = 0; j < rows[i].size(); ++j) {
+                cols.push_back(
+                    text(rows[i][j])
+                    | center
+                    | size(WIDTH, EQUAL, col_widths[j])
+                );
+            }
+
+            auto row_box = hbox(std::move(cols)) | border;
+            if (i == 0)
+                row_box = row_box
+                | bgcolor(Color::Blue)
+                | color(Color::White)
+                | bold;
+
+            table_elements.push_back(row_box);
+        }
+
+        auto table_box = vbox(std::move(table_elements));
+
+        return vbox({
+            text("💳 BILLING LIST")
+                | bold
+                | color(Color::Cyan)
+                | center,
+            separator(),
+            hbox({
+                text("🔍 "),
+                search_input->Render()
+            }) | border,
+            separator(),
+            table_box | frame | borderRounded,
+            separator(),
+            text("Type to search • ESC or ENTER to return")
+                | dim
+                | center
+            }) | center;
+        });
+
+    auto ui = CatchEvent(renderer, [&](Event e) {
+        if (e == Event::Escape || e == Event::Return) {
+            screen.ExitLoopClosure()();
+            return true;
+        }
+        return false;
+        });
+
+    screen.Loop(ui);
+}
+
+void deleteBilling(sql::Connection* con) {
+	system("cls");
+    searchBilling(con); // Display current billing list
+    auto screen = ScreenInteractive::TerminalOutput();
+
+    string bill_id_str;
+    bool confirmed = false;
+
+    // Step 1: Enter Bill ID
+    auto id_input = Input(&bill_id_str, "Enter Bill ID to delete");
+
+    auto fetch_btn = Button("🔍 Fetch Details", [&] {
+        if (!bill_id_str.empty()) {
+            confirmed = true;
+            screen.ExitLoopClosure()();
+        }
+        });
+    auto cancel_btn = Button("❌ Cancel", [&] { screen.ExitLoopClosure()(); });
+
+    auto input_layout = Container::Vertical({
+        id_input,
+        Container::Horizontal({ fetch_btn, cancel_btn })
+        });
+
+    auto input_renderer = Renderer(input_layout, [&] {
+        return vbox({
+            text("💳 DELETE BILL") | bold | color(Color::Cyan) | center,
+            separator(),
+            hbox(text("Bill ID: "), id_input->Render()) | center,
+            separator(),
+            hbox(fetch_btn->Render(), text("   "), cancel_btn->Render()) | center
+            }) | borderRounded | center;
+        });
+
+    screen.Loop(input_renderer);
+
+    if (!confirmed) {
+        showMessage("🟡 Cancelled", "Bill deletion cancelled.", Color::Yellow);
+        return;
+    }
+
+    int billID = stoi(bill_id_str);
+    string patientName, doctorName, paymentStatus;
+
+    // Step 2: Fetch bill details
+    try {
+        sql::PreparedStatement* pstmt = con->prepareStatement(
+            "SELECT p.name AS patient, d.name AS doctor, b.payment_status "
+            "FROM billing b "
+            "JOIN appointments a ON b.appointment_id = a.appointment_id "
+            "JOIN patients p ON a.patient_id = p.patient_id "
+            "JOIN doctors d ON a.doctor_id = d.doctor_id "
+            "WHERE b.bill_id=?"
+        );
+        pstmt->setInt(1, billID);
+        sql::ResultSet* res = pstmt->executeQuery();
+
+        if (!res->next()) {
+            showMessage("⚠️ Not Found", "No billing record found with that ID.", Color::Yellow);
+            delete res;
+            delete pstmt;
+            return;
+        }
+
+        patientName = res->getString("patient").asStdString();
+        doctorName = res->getString("doctor").asStdString();
+        paymentStatus = res->getString("payment_status").asStdString();
+
+        delete res;
+        delete pstmt;
+    }
+    catch (sql::SQLException& e) {
+        showMessage("❌ Error", e.what(), Color::Red);
+        return;
+    }
+
+    // Step 3: Prevent deletion if paid
+    if (paymentStatus == "Paid") {
+        showMessage("❌ Action Denied", "Cannot delete a PAID bill.", Color::Red);
+        return;
+    }
+
+    // Step 4: Confirmation screen
+    bool deleteConfirmed = false;
+    auto yes_btn = Button("✅ Yes, Delete", [&] {
+        deleteConfirmed = true;
+        screen.ExitLoopClosure()();
+        });
+    auto no_btn = Button("❌ Cancel", [&] {
+        screen.ExitLoopClosure()();
+        });
+
+    auto confirm_layout = Container::Horizontal({ yes_btn, no_btn });
+
+    auto confirm_renderer = Renderer(confirm_layout, [&] {
+        return vbox({
+            text("⚠️ CONFIRM DELETE") | bold | color(Color::Red) | center,
+            separator(),
+            text("You are about to delete bill:") | center,
+            text("Patient: " + patientName) | bold | center,
+            text("Doctor: " + doctorName) | bold | center,
+            separator(),
+            hbox(yes_btn->Render(), text("   "), no_btn->Render()) | center,
+            separator(),
+            text("Press ESC to cancel") | dim | center
+            }) | borderRounded | center;
+        });
+
+    auto ui = CatchEvent(confirm_renderer, [&](Event e) {
+        if (e == Event::Escape) {
+            screen.ExitLoopClosure()();
+            return true;
+        }
+        return false;
+        });
+
+    screen.Loop(ui);
+
+    if (!deleteConfirmed) {
+        showMessage("🟡 Cancelled", "Bill deletion cancelled.", Color::Yellow);
+        return;
+    }
+
+    // Step 5: Delete bill
+    try {
+        sql::PreparedStatement* delStmt = con->prepareStatement(
+            "DELETE FROM billing WHERE bill_id=?"
+        );
+        delStmt->setInt(1, billID);
+        int rows = delStmt->executeUpdate();
+        delete delStmt;
+
+        if (rows > 0)
+            showMessage("✅ Success", "Bill deleted successfully!", Color::Green);
+        else
+            showMessage("⚠️ Warning", "No bill found!", Color::Yellow);
     }
     catch (sql::SQLException& e) {
         showMessage("❌ Error", e.what(), Color::Red);

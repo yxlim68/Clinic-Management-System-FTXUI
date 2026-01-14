@@ -114,21 +114,57 @@ UserSession loginUser(sql::Connection* con) {
         sql::ResultSet* res = pstmt->executeQuery();
 
         if (res->next()) {
-            session.userID = res->getInt("user_id");
-            session.username = res->getString("username");
-            session.role = res->getString("role");
+            int userID = res->getInt("user_id");
+            string role = res->getString("role");
 
-            printDivider('-');
-            printCenteredLine("LOGIN SUCCESSFUL");
-            cout << endl;
-            printCenteredLine("Welcome, " + session.username + " (" + session.role + ")");
-            printDivider('-');
+            bool roleValid = true;
+
+            // ===== ROLE VALIDATION =====
+            if (role == "Staff") {
+                sql::PreparedStatement* chk = con->prepareStatement(
+                    "SELECT 1 FROM staffs WHERE user_id=?"
+                );
+                chk->setInt(1, userID);
+                sql::ResultSet* r = chk->executeQuery();
+                roleValid = r->next();
+                delete r;
+                delete chk;
+            }
+            else if (role == "Doctor") {
+                sql::PreparedStatement* chk = con->prepareStatement(
+                    "SELECT 1 FROM doctors WHERE user_id=?"
+                );
+                chk->setInt(1, userID);
+                sql::ResultSet* r = chk->executeQuery();
+                roleValid = r->next();
+                delete r;
+                delete chk;
+            }
+
+            // ===== RESULT =====
+            if (!roleValid) {
+                warning_message = "Account role mismatch.\nPlease contact administrator.";
+                show_warning = true;
+                screen.Loop(renderer);
+            }
+            else {
+                session.userID = userID;
+                session.username = res->getString("username");
+                session.role = role;
+
+                system("cls");
+
+                printDivider('-');
+                printCenteredLine("LOGIN SUCCESSFUL");
+                cout << endl;
+                printCenteredLine("Welcome, " + session.username + " (" + session.role + ")");
+                printDivider('-');
+            }
         }
         else {
-            // ⚠️ Show interactive FTXUI popup for warning
             warning_message = "Invalid username or password.";
             show_warning = true;
-            screen.Loop(renderer); // reopen loop for clickable popup
+            screen.Loop(renderer);
         }
 
         delete res;

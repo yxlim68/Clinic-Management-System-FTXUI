@@ -5,13 +5,18 @@
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/component_base.hpp>
 #include <ftxui/dom/elements.hpp>
+#include <ftxui/dom/node.hpp>
 #include <iomanip>
 #include <sstream>
+#include <algorithm> 
+#include <cmath>
 
 using namespace std;
 using namespace ftxui;
 
-// Utility: convert double to string with 2 decimals
+// ========================
+// Utility functions
+// ========================
 string toFixed(double value) {
     ostringstream oss;
     oss << fixed << setprecision(2) << value;
@@ -20,18 +25,49 @@ string toFixed(double value) {
 
 string getMonthName(int month) {
     static const vector<string> months = {
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
     };
     if (month >= 1 && month <= 12)
         return months[month - 1];
     return "Unknown";
 }
 
+// ========================
+// Year Selection Menu
+// ========================
+int selectYearForReport() {
+    system("cls");
+    auto screen = ScreenInteractive::Fullscreen();
+    vector<int> years = { 2025, 2026 };
+    int selected = 0;
 
-// ============================================================
-// PATIENT SUMMARY (FTXUI table)
-// ============================================================
+    auto buttons = Container::Vertical({});
+    for (int i = 0; i < years.size(); ++i) {
+        buttons->Add(Button(to_string(years[i]), [&, i] {
+            selected = i;
+            screen.ExitLoopClosure()();
+            }));
+    }
+
+    auto layout = Renderer(buttons, [&] {
+        return vbox({
+            text("📅 Select Year for Report") | bold | center,
+            separator(),
+            buttons->Render() | center,
+            separator(),
+            text("Use ↑ ↓ arrows and Enter to select") | dim | center
+            }) | border | center;
+        });
+
+    screen.Loop(layout);
+    return years[selected];
+    system("cls");
+}
+
+// ========================
+// Patient Summary
+// ========================
 void viewPatientSummary(sql::Connection* con) {
     system("cls");
     auto screen = ScreenInteractive::Fullscreen();
@@ -39,12 +75,13 @@ void viewPatientSummary(sql::Connection* con) {
 
     try {
         sql::Statement* stmt = con->createStatement();
-        sql::ResultSet* res = stmt->executeQuery(
+        string query =
             "SELECT COUNT(*) AS total, "
             "SUM(CASE WHEN patient_type='Local' THEN 1 ELSE 0 END) AS local_count, "
             "SUM(CASE WHEN patient_type='Non-Local' THEN 1 ELSE 0 END) AS nonlocal_count "
-            "FROM patients"
-        );
+            "FROM patients ";
+
+        sql::ResultSet* res = stmt->executeQuery(query);
 
         if (res->next()) {
             rows.push_back(hbox({
@@ -70,7 +107,7 @@ void viewPatientSummary(sql::Connection* con) {
 
     auto layout = Renderer([&] {
         return vbox({
-            text("👥 PATIENT SUMMARY (YEARLY)") | bold | color(Color::Cyan) | center,
+            text("👥 PATIENT SUMMARY") | bold | color(Color::Cyan) | center,
             separator(),
             vbox(rows) | borderRounded | center,
             separator(),
@@ -86,95 +123,167 @@ void viewPatientSummary(sql::Connection* con) {
     screen.Loop(ui);
 }
 
-// ============================================================
-// APPOINTMENT REPORT
-// ============================================================
+// ========================
+// Appointment Report
+// ========================
 void viewAppointmentReport(sql::Connection* con) {
-    system("cls");
+    int year = selectYearForReport(); // select year first
     auto screen = ScreenInteractive::Fullscreen();
-    vector<Element> rows;
+
+    vector<int> totals(12, 0);
+    vector<string> months(12);
+    for (int i = 0; i < 12; ++i) months[i] = getMonthName(i + 1);
+
+    int max_appointments = 0;
 
     try {
         sql::Statement* stmt = con->createStatement();
-        sql::ResultSet* res = stmt->executeQuery(
-            "SELECT MONTH(appointment_date) AS month, "
-            "COUNT(*) AS total_appointments, "
-            "SUM(CASE WHEN status='Waiting' THEN 1 ELSE 0 END) AS waiting_count, "
-            "SUM(CASE WHEN status='Approved' THEN 1 ELSE 0 END) AS approved_count, "
-            "SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END) AS completed_count, "
-            "COUNT(DISTINCT doctor_id) AS total_doctors "
-            "FROM appointments WHERE YEAR(appointment_date)=2025 "
-            "GROUP BY MONTH(appointment_date) ORDER BY month"
-        );
+        string query =
+            "SELECT MONTH(appointment_date) m, COUNT(*) c "
+            "FROM appointments "
+            "WHERE YEAR(appointment_date) = " + to_string(year) + " "
+            "GROUP BY m ORDER BY m";
 
-        // Header
-        rows.push_back(hbox({
-            text("Month") | bold | size(WIDTH, EQUAL, 10),
-            text("Total") | bold | size(WIDTH, EQUAL, 10),
-            text("Waiting") | bold | size(WIDTH, EQUAL, 10),
-            text("Approved") | bold | size(WIDTH, EQUAL, 10),
-            text("Completed") | bold | size(WIDTH, EQUAL, 10),
-            text("Doctors") | bold | size(WIDTH, EQUAL, 10)
-            }) | bgcolor(Color::Blue) | color(Color::White));
+        sql::ResultSet* res = stmt->executeQuery(query);
 
         while (res->next()) {
-            rows.push_back(hbox({
-                text(getMonthName(res->getInt("month"))) | size(WIDTH, EQUAL, 10),
-                text(to_string(res->getInt("total_appointments"))) | size(WIDTH, EQUAL, 10),
-                text(to_string(res->getInt("waiting_count"))) | size(WIDTH, EQUAL, 10),
-                text(to_string(res->getInt("approved_count"))) | size(WIDTH, EQUAL, 10),
-                text(to_string(res->getInt("completed_count"))) | size(WIDTH, EQUAL, 10),
-                text(to_string(res->getInt("total_doctors"))) | size(WIDTH, EQUAL, 10)
-                }) | border);
+            int m = res->getInt("m");
+            int c = res->getInt("c");
+            totals[m - 1] = c;
+            max_appointments = max(max_appointments, c);
         }
 
         delete res;
         delete stmt;
     }
     catch (sql::SQLException& e) {
-        rows.push_back(text("❌ SQL Error: " + string(e.what())) | color(Color::Red));
+        cout << "SQL Error: " << e.what() << endl;
+        return;
     }
 
-    auto layout = Renderer([&] {
+    int peak_index = max_element(totals.begin(), totals.end()) - totals.begin();
+    int graph_height = 15;
+    int spacing = 10;
+    int bar_width = 70 / 6;
+
+    float scale = (max_appointments > 0) ? (float)graph_height / max_appointments : 1.0;
+
+    Elements graph_rows;
+    for (int h = graph_height; h > 0; --h) {
+        Elements row;
+        for (int i = 0; i < 12; ++i) {
+            int bar_height = (int)(totals[i] * scale);
+            if (totals[i] > 0 && bar_height == 0) bar_height = 1;
+
+            Color bar_color;
+            if (i == peak_index) bar_color = Color::Red;
+            else if ((i + 1) % 2 == 0) bar_color = Color::Blue;
+            else bar_color = Color::Green;
+
+            if (bar_height >= h)
+                row.push_back(text("█") | color(bar_color));
+            else
+                row.push_back(text(" "));
+
+            row.push_back(text(string(spacing, ' ')));
+        }
+        graph_rows.push_back(hbox(row));
+    }
+
+    Elements month_labels;
+    for (int i = 0; i < 12; ++i)
+        month_labels.push_back(text(months[i]) | size(WIDTH, EQUAL, bar_width) | center);
+
+    Elements month_rows;
+    for (int i = 0; i < 12; ++i) {
+        Color row_color;
+        if (i == peak_index) row_color = Color::Red;
+        else if ((i + 1) % 2 == 0) row_color = Color::Blue;
+        else row_color = Color::Green;
+
+        int table_bar_width = (max_appointments > 0) ? totals[i] * 50 / max_appointments : 0;
+        if (totals[i] > 0 && table_bar_width == 0) table_bar_width = 1;
+
+        month_rows.push_back(
+            hbox({
+                text(months[i]) | size(WIDTH, EQUAL, 8),
+                text(string(table_bar_width, '#')) | color(row_color),
+                filler(),
+                text(to_string(totals[i]) + " appts") | color(row_color)
+                })
+        );
+    }
+
+    Element report_content = vbox({
+        text("TOTAL APPOINTMENTS PER MONTH (" + to_string(year) + ")") | bold | color(Color::Cyan) | center,
+        separator(),
+        vbox(graph_rows) | borderRounded | center,
+        hbox(month_labels) | center,
+        separator(),
+        text("MONTHLY BREAKDOWN") | bold | color(Color::Yellow) | center,
+        vbox({ text(""), vbox(month_rows), text("") }) | border | flex,
+        separator(),
+        hbox({
+            text("Peak Month: ") | bold,
+            text(months[peak_index]) | color(Color::Red) | bold,
+            text(" (" + to_string(totals[peak_index]) + " appointments)")
+        }) | center
+        }) | borderRounded | center | flex;
+
+    auto ui = Renderer([&] {
         return vbox({
-            text("📅 MONTHLY APPOINTMENT REPORT (2025)") | bold | color(Color::Cyan) | center,
+            text("APPOINTMENT REPORT") | bold | bgcolor(Color::Blue) | color(Color::White) | center,
             separator(),
-            vbox(rows) | borderRounded | center | flex,
+            report_content | flex,
             separator(),
             text("Press ESC to exit") | dim | center
-            }) | border | center;
+            }) | border | center | flex;
         });
 
-    auto ui = CatchEvent(layout, [&](Event e) {
-        if (e == Event::Escape) { screen.ExitLoopClosure()(); return true; }
+    auto handler = CatchEvent(ui, [&](Event e) {
+        if (e == Event::Escape) {
+            screen.ExitLoopClosure()();
+            return true;
+        }
         return false;
         });
 
-    screen.Loop(ui);
+    screen.Loop(handler);
 }
 
-// ============================================================
-// REVENUE SUMMARY
-// ============================================================
+// ========================
+// Revenue Summary
+// ========================
 void viewRevenueSummary(sql::Connection* con) {
+    int year = selectYearForReport(); // select year first
     system("cls");
     auto screen = ScreenInteractive::Fullscreen();
     vector<Element> rows;
 
     try {
         sql::Statement* stmt = con->createStatement();
-        sql::ResultSet* res = stmt->executeQuery(
-            "SELECT MONTH(created_at) AS month, "
-            "ROUND(SUM(total_amount),2) AS total_revenue, "
-            "ROUND(SUM(CASE WHEN p.patient_type='Local' THEN total_amount ELSE 0 END),2) AS local_revenue, "
-            "ROUND(SUM(CASE WHEN p.patient_type='Non-Local' THEN total_amount ELSE 0 END),2) AS nonlocal_revenue, "
-            "COUNT(bill_id) AS total_bills "
-            "FROM billing b JOIN patients p ON b.patient_id=p.patient_id "
-            "WHERE YEAR(created_at)=2025 "
-            "GROUP BY MONTH(created_at) ORDER BY month"
-        );
+        string query =
+            "SELECT m.month, "
+            "IFNULL(ROUND(SUM(b.total_amount),2), 0) AS total_revenue, "
+            "IFNULL(ROUND(SUM(CASE WHEN p.patient_type='Local' THEN b.total_amount ELSE 0 END),2), 0) AS local_revenue, "
+            "IFNULL(ROUND(SUM(CASE WHEN p.patient_type='Non-Local' THEN b.total_amount ELSE 0 END),2), 0) AS nonlocal_revenue, "
+            "IFNULL(COUNT(b.bill_id), 0) AS total_bills "
+            "FROM ( "
+            "   SELECT 1 AS month UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL "
+            "   SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL "
+            "   SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9 UNION ALL "
+            "   SELECT 10 UNION ALL SELECT 11 UNION ALL SELECT 12 "
+            ") m "
+            "LEFT JOIN billing b "
+            "   ON MONTH(b.created_at) = m.month "
+            "   AND YEAR(b.created_at) = " + to_string(year) + " "
+            "   AND b.payment_status = 'Paid' "
+            "LEFT JOIN patients p ON b.patient_id = p.patient_id "
+            "GROUP BY m.month "
+            "ORDER BY m.month";
 
-        // Header
+        sql::ResultSet* res = stmt->executeQuery(query);
+
         rows.push_back(hbox({
             text("Month") | bold | size(WIDTH, EQUAL, 12),
             text("Total (RM)") | bold | size(WIDTH, EQUAL, 12),
@@ -202,7 +311,7 @@ void viewRevenueSummary(sql::Connection* con) {
 
     auto layout = Renderer([&] {
         return vbox({
-            text("💰 MONTHLY REVENUE SUMMARY (2025)") | bold | color(Color::Cyan) | center,
+            text("💰 MONTHLY REVENUE SUMMARY (" + to_string(year) + ")") | bold | color(Color::Cyan) | center,
             separator(),
             vbox(rows) | borderRounded | center | flex,
             separator(),
@@ -218,9 +327,9 @@ void viewRevenueSummary(sql::Connection* con) {
     screen.Loop(ui);
 }
 
-// ============================================================
-// MEDICINE STOCK REPORT
-// ============================================================
+// ========================
+// Medicine Stock Report
+// ========================
 void viewMedicineReport(sql::Connection* con) {
     system("cls");
     auto screen = ScreenInteractive::Fullscreen();
@@ -235,7 +344,6 @@ void viewMedicineReport(sql::Connection* con) {
             "FROM medicines m ORDER BY m.name"
         );
 
-        // Header
         rows.push_back(hbox({
             text("ID") | bold | size(WIDTH, EQUAL, 6),
             text("Name") | bold | size(WIDTH, EQUAL, 25),
@@ -279,4 +387,31 @@ void viewMedicineReport(sql::Connection* con) {
         });
 
     screen.Loop(ui);
+}
+
+// ========================
+// Reports Main Menu
+// ========================
+void showReportsMenu(sql::Connection* con) {
+    auto screen = ScreenInteractive::Fullscreen();
+
+    auto menu = Container::Vertical({
+        Button("Patient Summary", [&] { viewPatientSummary(con); }),
+        Button("Appointment Report", [&] { viewAppointmentReport(con); }),
+        Button("Revenue Summary", [&] { viewRevenueSummary(con); }),
+        Button("Medicine Stock Report", [&] { viewMedicineReport(con); }),
+        Button("Exit", [&] { screen.ExitLoopClosure()(); })
+        });
+
+    auto layout = Renderer(menu, [&] {
+        return vbox({
+            text("📊 REPORTS MENU") | bold | center,
+            separator(),
+            menu->Render() | center,
+            separator(),
+            text("Use ↑ ↓ arrows and Enter to select") | dim | center
+            }) | border | center;
+        });
+
+    screen.Loop(layout);
 }
